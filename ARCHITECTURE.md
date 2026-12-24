@@ -271,11 +271,13 @@ The model defines distinct identifier types:
 
 ```go
 type RunID string
+type SuiteID string
 type ScenarioID string
 type EventID string
 type DeliveryID string
 type InvariantID string
 type TargetID string
+type OracleID string
 ```
 
 The named types above are identifier representations, not permission to expose mutable domain structs with exported identity fields.
@@ -671,11 +673,13 @@ The model defines distinct identifier types:
 
 ```go
 type RunID string
+type SuiteID string
 type ScenarioID string
 type EventID string
 type DeliveryID string
 type InvariantID string
 type TargetID string
+type OracleID string
 ```
 
 Identity ownership:
@@ -1166,6 +1170,27 @@ The MVP evidence stream includes at least:
 
 `effective_config` is a complete, normalized, deterministic representation of execution-affecting configuration after defaults and operator permissions have been applied. It includes the complete effective limits and explicit network security mode/policy, including whether the run uses `local-only` or `external-public`.
 
+The effective limits MUST include:
+
+- total run timeout;
+- connection and request timeouts;
+- observation acquisition timeout;
+- maximum request payload size;
+- maximum HTTP response body size;
+- maximum Oracle observation size;
+- maximum event count per run;
+- maximum concurrent requests;
+- maximum redirect count;
+- maximum raw Oracle output size;
+- maximum report size.
+
+Execution bounds MUST additionally include:
+
+- maximum scenario count per run;
+- maximum delivery attempts.
+
+All limits and execution bounds MUST have explicit effective values in the persisted configuration. Defaults MUST be resolved before `RunStarted` is recorded.
+
 The persisted representation must be sufficient for JSON and Markdown reports to reconstruct the effective run configuration without reopening the original suite file. It must not contain credentials, secret values, or secret-bearing references. Object ordering and normalization follow the deterministic serialization rules in §15.8–§15.9.
 
 **Scenario plan evidence**
@@ -1409,7 +1434,6 @@ For a successful `Finalize`, the required structural checks must pass and the Co
 | `true` | `ERROR` | Допустимо |
 | `false` | `PASS` | Недопустимо |
 | `false` | `FAIL` | Недопустимо |
-| `false` | `ERROR` | Допустимо |
 
 Обязательные правила:
 
@@ -1417,11 +1441,6 @@ For a successful `Finalize`, the required structural checks must pass and the Co
 2. Неполнота доказательств не является основанием для `FAIL`: `FAIL` означает подтверждённое несоответствие проверяемого бизнес-условия или инварианта при наличии достаточных доказательств.
 3. `evidence_complete=false` несовместимо с `PASS` и `FAIL`.
 4. `evidence_complete=true` совместимо с `ERROR`, если эксперимент завершился ошибкой, но все обязательные события и результаты ошибок корректно записаны.
-5. Перед созданием `RunFinalized` Collector обязан проверить согласованность переданного `FinalizationRequest.experiment_status` с вычисленным `evidence_complete`.
-
-Если `evidence_complete=false`, а Runner передал `PASS` или `FAIL`, Collector возвращает типизированную ошибку несогласованности финализации. В этом случае `RunFinalized` не создаётся, Collector не переводится в sealed-состояние. Runner должен повторить финализацию с `experiment_status=ERROR`.
-
-Collector не переопределяет статус эксперимента самостоятельно: Runner отвечает за `experiment_status`, Collector — за `evidence_complete` и проверку согласованности этих значений.
 
 **Finalization API and ownership**
 

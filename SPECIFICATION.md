@@ -3,7 +3,7 @@
 **Project:** Event Reliability Kit (ERK)  
 **Organization:** LOG-AI (`log-ai-ru`)  
 **Repository:** `event-reliability-kit`  
-**Status:** Proposed specification  
+**Status:** Approved
 **Specification version:** 0.2.0  
 **Implementation language:** Go  
 **Dependencies:** Go standard library only  
@@ -404,7 +404,7 @@ Default policy:
 - non-loopback destinations are denied unless explicitly permitted;
 - `--allow-external` permits public internet destinations only;
 - private, link-local, loopback, multicast, unspecified, and reserved destinations remain blocked under `--allow-external`;
-- access to private/internal network destinations, if supported, requires a separate explicit permission and prominent warning;
+- private/internal network destinations remain blocked in the MVP, including when `--allow-external` is enabled;
 - cloud metadata and other sensitive infrastructure endpoints must remain blocked by default.
 
 The exact address classification rules must be implemented and tested for IPv4 and IPv6, including IPv4-mapped IPv6 addresses.
@@ -434,15 +434,21 @@ If redirect support is implemented, every redirect destination must be parsed an
 The implementation must enforce:
 
 - connection and request timeouts;
+- observation acquisition timeout;
 - response body limits;
 - bounded request body sizes;
+- bounded Oracle observation sizes;
 - bounded redirect count;
 - bounded concurrency;
-- maximum events and delivery attempts;
+- maximum number of scenarios per run;
+- maximum number of events per run;
+- maximum number of delivery attempts;
 - total run deadline;
 - bounded oracle output;
 - bounded report size;
 - context cancellation and cleanup.
+
+All limits MUST have explicit effective values in the normalized run configuration. Defaults MUST be applied before execution. The effective configuration MUST be included in run evidence.
 
 ### 13.5 Local process execution
 
