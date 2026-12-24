@@ -3,9 +3,9 @@
 **Project:** Event Reliability Kit (ERK)  
 **Organization:** LOG-AI (`log-ai-ru`)  
 **Repository:** `event-reliability-kit`  
-**Document version:** 0.4.4  
+**Document version:** 0.4.5
 **Based on specification:** 0.2.0  
-**Status:** Approved architecture  
+**Status:** Approved architecture
 **Implementation language:** Go  
 **Dependencies:** Go standard library only
 
@@ -235,7 +235,7 @@ Configuration validation does not replace runtime security checks. A validated h
 
 The suite must not contain arbitrary executable paths, shell commands, or unbounded resource settings.
 
-### 7.3 `internal/model` — domain and evidence types
+### 7.3 `internal/model` — domain types
 
 Contains transport-neutral domain types shared across components:
 
@@ -245,9 +245,9 @@ Contains transport-neutral domain types shared across components:
 - transport outcome;
 - observation and Oracle status;
 - invariant definition and result;
-- execution result;
-- evidence records;
-- report metadata.
+- execution result.
+
+`internal/model` does not define evidence-record types, evidence envelopes, evidence sequences, or evidence snapshots. It also does not own report-format metadata. Those types belong to the packages that own their respective contracts: `internal/evidence` and `internal/report`.
 
 Domain types must not import HTTP implementation packages or perform I/O.
 
@@ -348,9 +348,9 @@ The evaluator is pure with respect to external systems: no network, filesystem, 
 
 Unavailable or malformed observations are Oracle/execution errors, not ordinary invariant failures.
 
-### 7.10 Evidence collector and report model
+### 7.10 `internal/evidence` — evidence records and collector
 
-The evidence collector records facts during execution. It is not a reporter and does not infer missing facts.
+`internal/evidence` owns evidence-record types, event envelopes, sequence assignment, lifecycle/transition validation, append-only collection, and immutable evidence snapshots. It records facts during execution; it is not a reporter and does not infer missing facts.
 
 Evidence must preserve:
 - one logical event to many delivery attempts;
@@ -364,9 +364,11 @@ The collector must be run-scoped. Avoid package-level mutable global state.
 
 ### 7.11 `internal/report`
 
+`internal/report` owns report-specific metadata and the JSON/Markdown report representations.
+
 Responsibilities:
 
-- encode the completed evidence model as JSON and Markdown;
+- encode the completed immutable evidence snapshot as JSON and Markdown;
 - apply final output safety checks;
 - enforce report size limits;
 - write output through a separately controlled output stage.
@@ -387,7 +389,7 @@ Report rendering must escape untrusted values appropriately. Markdown output mus
 - `netpolicy` depends only on the Go standard library and configuration values supplied by the composition root.
 - `evaluator` depends on `model` only.
 - `evidence` owns evidence record types/validation and does not depend on adapters or scenarios.
-- `report` consumes an immutable evidence snapshot and depends on `model`/`evidence` types, not on live execution components.
+- `report` consumes an immutable evidence snapshot and depends on `model`/`evidence` types, not on live execution components. Report-specific metadata and report-format types are owned by `report`, not `model` or `evidence`.
 - `output` depends on report artifacts and filesystem APIs; it does not import the runner.
 - `runner` composes the required consumer-facing capabilities.
 - `cmd/erk` is the composition root.
@@ -1200,7 +1202,7 @@ These remaining details are implementation specifications within the approved ar
 
 ## 25. Implementation sequence
 
-1. Reconcile `SPECIFICATION.md` with this architecture and approve both documents.
+1. Confirm that SPECIFICATION.md and ARCHITECTURE.md are approved and mutually consistent.
 2. Define domain types, suite schema, JSON Pointer semantics, exact numeric semantics, and typed error taxonomy.
 3. Implement strict suite validation, duplicate-key rejection, and `erk validate`.
 4. Implement `internal/evidence`: event envelope, typed payloads, sequence assignment, transition validation, immutable snapshots, and race tests.
