@@ -11,9 +11,10 @@ import (
 )
 
 type SafeDialer struct {
-	mode    NetworkMode
-	lookup  lookupIPFunc
-	timeout time.Duration
+	mode        NetworkMode
+	lookup      lookupIPFunc
+	timeout     time.Duration
+	dialContext func(context.Context, string, string) (net.Conn, error)
 }
 
 func NewSafeDialer(mode NetworkMode, timeout time.Duration) (*SafeDialer, error) {
@@ -75,9 +76,13 @@ func (d *SafeDialer) DialContext(
 		}
 
 		dialer := net.Dialer{Timeout: d.timeout}
-		target := net.JoinHostPort(ip.String(), strconv.Itoa(portNumber))
+		dialContext := d.dialContext
+		if dialContext == nil {
+			dialContext = dialer.DialContext
+		}
 
-		conn, dialErr := dialer.DialContext(ctx, network, target)
+		target := net.JoinHostPort(ip.String(), strconv.Itoa(portNumber))
+		conn, dialErr := dialContext(ctx, network, target)
 		if dialErr != nil {
 			if err := ctx.Err(); err != nil {
 				return nil, err

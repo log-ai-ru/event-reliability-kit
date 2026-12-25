@@ -174,3 +174,44 @@ func TestSafeDialerRejectsIncompatibleAddressFamily(t *testing.T) {
 		})
 	}
 }
+
+type mismatchedRemoteConn struct {
+	net.Conn
+	closed bool
+}
+
+func (c *mismatchedRemoteConn) RemoteAddr() net.Addr {
+	return &net.TCPAddr{IP: net.ParseIP("127.0.0.2"), Port: 1234}
+}
+
+func (c *mismatchedRemoteConn) Close() error {
+	c.closed = true
+	return nil
+}
+
+func TestSafeDialerClosesConnectionOnRemoteIPMismatch(t *testing.T) {
+	conn := &mismatchedRemoteConn{}
+
+	dialer := &SafeDialer{
+		mode:    NetworkModeLocalOnly,
+		timeout: time.Second,
+		lookup: func(context.Context, string, string) ([]netip.Addr, error) {
+			return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+		},
+		dialContext: func(context.Context, string, string) (net.Conn, error) {
+			return conn, nil
+		},
+	}
+
+	_, err := dialer.DialContext(
+		context.Background(),
+		"tcp",
+		"service.test:8080",
+	)
+	if err == nil {
+		t.Fatal("expected remote IP mismatch error")
+	}
+	if !conn.closed {
+		t.Fatal("connection was not closed after remote IP mismatch")
+	}
+}
