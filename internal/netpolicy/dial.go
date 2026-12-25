@@ -85,6 +85,10 @@ func (d *SafeDialer) DialContext(
 			failures = append(failures, dialErr)
 			continue
 		}
+		if err := ctx.Err(); err != nil {
+			conn.Close()
+			return nil, err
+		}
 
 		remoteHost, _, splitErr := net.SplitHostPort(conn.RemoteAddr().String())
 		if splitErr != nil {
