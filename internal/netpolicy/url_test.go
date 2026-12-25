@@ -32,6 +32,11 @@ func TestParseDestination(t *testing.T) {
 		{"encoded host", "http://%6cocalhost", true, "", ""},
 		{"unicode hostname", "http://münich.example", true, "", ""},
 		{"invalid port", "http://localhost:99999", true, "", ""},
+		{"port with plus sign", "http://localhost:+80", true, "", ""},
+		{"port with leading zero", "http://localhost:080", false, "localhost", "80"},
+		{"negative port", "http://localhost:-1", true, "", ""},
+		{"port with letters", "http://localhost:80abc", true, "", ""},
+
 		{"empty port", "http://localhost:", true, "", ""},
 		{"invalid label", "http://bad_name.example", true, "", ""},
 		{"short IPv4", "http://127.1", true, "", ""},
