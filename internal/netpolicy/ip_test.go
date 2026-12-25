@@ -27,6 +27,8 @@ func TestValidateIP(t *testing.T) {
 		{"documentation IPv6 external", "2001:db8::1", NetworkModeExternalPublic, true},
 		{"benchmark IPv6 external", "2001:2::1", NetworkModeExternalPublic, true},
 		{"IPv6 special purpose external", "2001:20::1", NetworkModeExternalPublic, true},
+		{"IPv4-compatible IPv6 external", "::2", NetworkModeExternalPublic, true},
+		{"NAT64 well-known prefix external", "64:ff9b::808:808", NetworkModeExternalPublic, true},
 		{"deprecated 6to4 relay external", "192.88.99.1", NetworkModeExternalPublic, true},
 		{"IPv6 unique local external", "fd00::1", NetworkModeExternalPublic, true},
 		{"IPv6 link local external", "fe80::1", NetworkModeExternalPublic, true},
