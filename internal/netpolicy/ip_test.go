@@ -25,6 +25,8 @@ func TestValidateIP(t *testing.T) {
 		{"CGNAT external", "100.64.0.1", NetworkModeExternalPublic, true},
 		{"benchmark IPv4 external", "198.18.0.1", NetworkModeExternalPublic, true},
 		{"documentation IPv6 external", "2001:db8::1", NetworkModeExternalPublic, true},
+		{"expanded documentation IPv6 external", "3fff::1", NetworkModeExternalPublic, true},
+		{"SRv6 SID IPv6 external", "5f00::1", NetworkModeExternalPublic, true},
 		{"benchmark IPv6 external", "2001:2::1", NetworkModeExternalPublic, true},
 		{"IPv6 special purpose external", "2001:20::1", NetworkModeExternalPublic, true},
 		{"IPv4-compatible IPv6 external", "::2", NetworkModeExternalPublic, true},

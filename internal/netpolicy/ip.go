@@ -63,6 +63,8 @@ var deniedPrefixes = mustParsePrefixes([]string{
 	"64:ff9b:1::/48",
 	"100::/64",
 	"2001:db8::/32",
+	"3fff::/20",
+	"5f00::/16",
 	"2001::/23",
 	"2002::/16",
 	"fc00::/7",
