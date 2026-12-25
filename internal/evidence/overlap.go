@@ -5,9 +5,26 @@ import (
 	"sort"
 )
 
+type OverlapInterval struct {
+	Start uint64
+	End   uint64
+}
+
+type OverlapResult struct {
+	MaxSimultaneousAttempts uint64
+	QualifyingDurationNS    uint64
+	ValidIntervals          uint64
+}
+
 type overlapInterval struct {
 	start uint64
 	end   uint64
+}
+
+type overlapResult struct {
+	maxSimultaneous uint64
+	qualifyingNS    uint64
+	validIntervals  uint64
 }
 
 type overlapPoint struct {
@@ -15,10 +32,28 @@ type overlapPoint struct {
 	start bool
 }
 
-type overlapResult struct {
-	maxSimultaneous uint64
-	qualifyingNS    uint64
-	validIntervals  uint64
+func MeasureOverlap(
+	intervals []OverlapInterval,
+	minAttempts uint64,
+) (OverlapResult, error) {
+	internal := make([]overlapInterval, len(intervals))
+	for i, interval := range intervals {
+		internal[i] = overlapInterval{
+			start: interval.Start,
+			end:   interval.End,
+		}
+	}
+
+	result, err := calculateOverlap(internal, minAttempts)
+	if err != nil {
+		return OverlapResult{}, err
+	}
+
+	return OverlapResult{
+		MaxSimultaneousAttempts: result.maxSimultaneous,
+		QualifyingDurationNS:    result.qualifyingNS,
+		ValidIntervals:          result.validIntervals,
+	}, nil
 }
 
 func calculateOverlap(
