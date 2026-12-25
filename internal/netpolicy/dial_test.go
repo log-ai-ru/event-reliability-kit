@@ -131,3 +131,46 @@ func TestSafeDialerRejectsCancelledContextBeforeDial(t *testing.T) {
 		t.Fatalf("DNS lookups = %d, want 0", got)
 	}
 }
+
+func TestSafeDialerRejectsIncompatibleAddressFamily(t *testing.T) {
+	tests := []struct {
+		name    string
+		network string
+		ip      string
+	}{
+		{
+			name:    "tcp4 with IPv6 address",
+			network: "tcp4",
+			ip:      "::1",
+		},
+		{
+			name:    "tcp6 with IPv4 address",
+			network: "tcp6",
+			ip:      "127.0.0.1",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dialer := &SafeDialer{
+				mode:    NetworkModeLocalOnly,
+				timeout: time.Second,
+				lookup: func(context.Context, string, string) ([]netip.Addr, error) {
+					return []netip.Addr{netip.MustParseAddr(tt.ip)}, nil
+				},
+			}
+
+			_, err := dialer.DialContext(
+				context.Background(),
+				tt.network,
+				"service.test:80",
+			)
+			if err == nil {
+				t.Fatal("expected incompatible address family error")
+			}
+			if err.Error() != "no DNS addresses compatible with network" {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
+	}
+}
