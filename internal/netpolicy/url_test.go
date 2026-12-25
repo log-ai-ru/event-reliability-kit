@@ -53,6 +53,10 @@ func TestParseDestination(t *testing.T) {
 		{"hostname too long", "http://" + strings.Repeat("a", 64) + "." + strings.Repeat("b", 63) + "." + strings.Repeat("c", 63) + "." + strings.Repeat("d", 63) + ".example", true, "", ""},
 
 		{"short IPv4", "http://127.1", true, "", ""},
+		{"decimal IPv4 integer", "http://2130706433", true, "", ""},
+		{"octal-like IPv4", "http://0177.0.0.1", true, "", ""},
+		{"hexadecimal IPv4", "http://0x7f000001", true, "", ""},
+		{"five-part IPv4", "http://127.0.0.1.1", true, "", ""},
 	}
 
 	for _, tt := range tests {

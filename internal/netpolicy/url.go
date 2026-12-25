@@ -129,10 +129,32 @@ func validateDNSName(host string) error {
 }
 
 func looksLikeNumericIPv4(host string) bool {
-	for _, r := range host {
-		if (r < '0' || r > '9') && r != '.' {
+	parts := strings.Split(host, ".")
+	hasHex := false
+	allNumeric := true
+
+	for _, part := range parts {
+		if len(part) >= 3 && strings.HasPrefix(part, "0x") {
+			hasHex = true
+			for _, r := range part[2:] {
+				if !(r >= '0' && r <= '9') &&
+					!(r >= 'a' && r <= 'f') {
+					return false
+				}
+			}
+			continue
+		}
+
+		for _, r := range part {
+			if r < '0' || r > '9' {
+				allNumeric = false
+				break
+			}
+		}
+		if !allNumeric {
 			return false
 		}
 	}
-	return true
+
+	return hasHex || allNumeric
 }
