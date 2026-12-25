@@ -8,6 +8,10 @@ import (
 )
 
 func newDeliveryTestCollector(t *testing.T) (*Collector, EnvelopeContext, model.EventID, model.DeliveryID) {
+	return newDeliveryTestCollectorForScenario(t, "duplicate")
+}
+
+func newDeliveryTestCollectorForScenario(t *testing.T, scenarioType string) (*Collector, EnvelopeContext, model.EventID, model.DeliveryID) {
 	t.Helper()
 
 	origin := time.Now()
@@ -63,7 +67,7 @@ func newDeliveryTestCollector(t *testing.T) (*Collector, EnvelopeContext, model.
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan, err := NewScenarioPlanEvidence("duplicate", []PlannedLogicalEvent{logicalEvent}, []PlannedStep{step}, nil, constraints)
+	plan, err := NewScenarioPlanEvidence(scenarioType, []PlannedLogicalEvent{logicalEvent}, []PlannedStep{step}, nil, constraints)
 	if err != nil {
 		t.Fatal(err)
 	}

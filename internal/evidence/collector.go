@@ -89,6 +89,10 @@ func (c *Collector) Append(command AppendCommand) (EvidenceEvent, error) {
 		if err := c.state.validateDeliveryEvent(eventType, command.context, command.payload); err != nil {
 			return EvidenceEvent{}, err
 		}
+	case EventFaultInjectionRecorded:
+		if err := c.state.validateFaultInjectionEvent(command.context, command.payload); err != nil {
+			return EvidenceEvent{}, err
+		}
 	}
 
 	clockTime := c.clock()
@@ -129,6 +133,8 @@ func (c *Collector) Append(command AppendCommand) (EvidenceEvent, error) {
 	case EventDeliveryStarted, EventDeliverySkipped,
 		EventDeliveryCompleted, EventDeliveryInterrupted:
 		c.state.applyDeliveryEvent(eventType, command.context, command.payload)
+	case EventFaultInjectionRecorded:
+		c.state.applyFaultInjectionEvent(command.context)
 	}
 
 	return event, nil

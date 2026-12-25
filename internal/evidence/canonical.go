@@ -256,6 +256,17 @@ func canonicalPayload(payload EventPayload) (map[string]any, error) {
 		}
 		return result, nil
 
+	case FaultInjectionRecordedPayload:
+		if !p.IsValid() {
+			return nil, errors.New("invalid fault injection payload")
+		}
+		return map[string]any{
+			"fault_point":                p.FaultPoint(),
+			"triggered":                  p.Triggered(),
+			"commit_confirmed":           p.CommitConfirmed(),
+			"acknowledgement_suppressed": p.AcknowledgementSuppressed(),
+		}, nil
+
 	case ScenarioCompletedPayload:
 		measurements := make([]any, 0, len(p.OverlapMeasurements()))
 		for _, measurement := range p.OverlapMeasurements() {
