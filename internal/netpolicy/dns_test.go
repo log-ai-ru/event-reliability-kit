@@ -32,6 +32,20 @@ func TestResolveHost(t *testing.T) {
 			wantErr:   true,
 		},
 		{
+			name:      "mixed public IPv4 and denied IPv6",
+			host:      "example.test",
+			mode:      NetworkModeExternalPublic,
+			addresses: []netip.Addr{netip.MustParseAddr("8.8.8.8"), netip.MustParseAddr("::1")},
+			wantErr:   true,
+		},
+		{
+			name:      "mixed public IPv6 and private IPv4",
+			host:      "example.test",
+			mode:      NetworkModeExternalPublic,
+			addresses: []netip.Addr{netip.MustParseAddr("2606:4700:4700::1111"), netip.MustParseAddr("10.0.0.1")},
+			wantErr:   true,
+		},
+		{
 			name:    "empty response",
 			host:    "example.test",
 			mode:    NetworkModeExternalPublic,
