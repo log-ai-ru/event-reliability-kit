@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/log-ai-ru/event-reliability-kit/internal/model"
+	"github.com/log-ai-ru/event-reliability-kit/internal/netpolicy"
 )
 
 type TargetConfig struct {
@@ -19,7 +20,7 @@ type TargetConfig struct {
 
 type Config struct {
 	Targets               []TargetConfig
-	NetworkMode           string
+	NetworkMode           netpolicy.NetworkMode
 	ConnectionTimeoutNS   uint64
 	RequestTimeoutNS      uint64
 	MaxPayloadBytes       uint64
@@ -39,7 +40,7 @@ func (c Config) Validate() error {
 		return errors.New("HTTP adapter limits must be positive")
 	}
 
-	if c.NetworkMode != "local-only" && c.NetworkMode != "external-public" {
+	if c.NetworkMode != netpolicy.NetworkModeLocalOnly && c.NetworkMode != netpolicy.NetworkModeExternalPublic {
 		return errors.New("invalid HTTP adapter network mode")
 	}
 	if c.ConnectionTimeoutNS > math.MaxInt64 ||

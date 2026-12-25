@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/log-ai-ru/event-reliability-kit/internal/model"
+	"github.com/log-ai-ru/event-reliability-kit/internal/netpolicy"
 )
 
 type EffectiveLimits struct {
@@ -63,11 +64,11 @@ func NewEffectiveLimits(
 	}, nil
 }
 
-type NetworkMode string
+type NetworkMode = netpolicy.NetworkMode
 
 const (
-	NetworkModeLocalOnly      NetworkMode = "local-only"
-	NetworkModeExternalPublic NetworkMode = "external-public"
+	NetworkModeLocalOnly      = netpolicy.NetworkModeLocalOnly
+	NetworkModeExternalPublic = netpolicy.NetworkModeExternalPublic
 )
 
 type EffectiveNetworkPolicy struct {
