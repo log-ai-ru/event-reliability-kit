@@ -154,8 +154,12 @@ func (o *Oracle) Observe(
 	closeErr := response.Body.Close()
 	observedAt := time.Now()
 
-	if ctx.Err() != nil {
-		return o.failedAt(targetID, model.ErrorCancelled, observedAt)
+	if requestCtx.Err() != nil {
+		category := model.ErrorTransport
+		if ctx.Err() != nil {
+			category = model.ErrorCancelled
+		}
+		return o.failedAt(targetID, category, observedAt)
 	}
 
 	if readErr != nil || closeErr != nil {
