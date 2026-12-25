@@ -1108,5 +1108,26 @@ func TestRunConcurrentScenarioCancellationWaitsForWorkers(t *testing.T) {
 		t.Fatalf("expected scenario ERROR, got %v", results[0].Status())
 	}
 
-	_ = runSnapshot
+	var started, interrupted, completed int
+
+	for _, event := range runSnapshot.Events() {
+		switch event.Type() {
+		case evidence.EventDeliveryStarted:
+			started++
+		case evidence.EventDeliveryInterrupted:
+			interrupted++
+		case evidence.EventDeliveryCompleted:
+			completed++
+		}
+	}
+
+	if started != workers {
+		t.Fatalf("expected %d DeliveryStarted events, got %d", workers, started)
+	}
+	if interrupted != workers {
+		t.Fatalf("expected %d DeliveryInterrupted events, got %d", workers, interrupted)
+	}
+	if completed != 0 {
+		t.Fatalf("expected no DeliveryCompleted events, got %d", completed)
+	}
 }
