@@ -39,6 +39,9 @@ func TestValidateIP(t *testing.T) {
 		{"multicast external", "224.0.0.1", NetworkModeExternalPublic, true},
 		{"unspecified external", "0.0.0.0", NetworkModeExternalPublic, true},
 		{"mapped loopback local", "::ffff:127.0.0.1", NetworkModeLocalOnly, false},
+		{"mapped private IPv4 external", "::ffff:192.168.1.1", NetworkModeExternalPublic, true},
+		{"mapped public IPv4 external", "::ffff:8.8.8.8", NetworkModeExternalPublic, false},
+		{"mapped public IPv4 local", "::ffff:8.8.8.8", NetworkModeLocalOnly, true},
 		{"invalid mode", "8.8.8.8", NetworkMode("unknown"), true},
 	}
 
