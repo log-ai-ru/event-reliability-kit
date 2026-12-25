@@ -108,3 +108,26 @@ func startTestListener(t *testing.T) net.Listener {
 
 	return listener
 }
+
+func TestSafeDialerRejectsCancelledContextBeforeDial(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	var lookups atomic.Int32
+	dialer := &SafeDialer{
+		mode:    NetworkModeLocalOnly,
+		timeout: time.Second,
+		lookup: func(context.Context, string, string) ([]netip.Addr, error) {
+			lookups.Add(1)
+			return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+		},
+	}
+
+	_, err := dialer.DialContext(ctx, "tcp", "service.test:80")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got error %v, want context.Canceled", err)
+	}
+	if got := lookups.Load(); got != 0 {
+		t.Fatalf("DNS lookups = %d, want 0", got)
+	}
+}

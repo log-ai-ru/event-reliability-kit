@@ -65,6 +65,9 @@ func (d *SafeDialer) DialContext(
 	var failures []error
 
 	for _, ip := range addresses {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if network == "tcp4" && !ip.Is4() {
 			continue
 		}
@@ -77,6 +80,9 @@ func (d *SafeDialer) DialContext(
 
 		conn, dialErr := dialer.DialContext(ctx, network, target)
 		if dialErr != nil {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			failures = append(failures, dialErr)
 			continue
 		}
