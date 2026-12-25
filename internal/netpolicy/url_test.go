@@ -1,6 +1,9 @@
 package netpolicy
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseDestination(t *testing.T) {
 	tests := []struct {
@@ -39,6 +42,11 @@ func TestParseDestination(t *testing.T) {
 
 		{"empty port", "http://localhost:", true, "", ""},
 		{"invalid label", "http://bad_name.example", true, "", ""},
+		{"double dot", "http://bad..name.example", true, "", ""},
+		{"leading dot", "http://.example.com", true, "", ""},
+		{"leading hyphen", "http://-bad.example", true, "", ""},
+		{"hostname too long", "http://" + strings.Repeat("a", 64) + "." + strings.Repeat("b", 63) + "." + strings.Repeat("c", 63) + "." + strings.Repeat("d", 63) + ".example", true, "", ""},
+
 		{"short IPv4", "http://127.1", true, "", ""},
 	}
 
