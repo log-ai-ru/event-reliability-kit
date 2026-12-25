@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -94,7 +93,7 @@ func (d *SafeDialer) DialContext(
 			continue
 		}
 
-		actualIP, parseErr := netip.ParseAddr(strings.Trim(remoteHost, "[]"))
+		actualIP, parseErr := netip.ParseAddr(remoteHost)
 		if parseErr != nil {
 			conn.Close()
 			failures = append(failures, parseErr)
