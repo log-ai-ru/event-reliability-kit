@@ -56,6 +56,14 @@ func TestParseDestination(t *testing.T) {
 		{"decimal IPv4 integer", "http://2130706433", true, "", ""},
 		{"octal-like IPv4", "http://0177.0.0.1", true, "", ""},
 		{"hexadecimal IPv4", "http://0x7f000001", true, "", ""},
+		{"mixed hexadecimal IPv4", "http://127.0x0.0.1", true, "", ""},
+		{"hexadecimal IPv4 components", "http://0x7f.0.0.1", true, "", ""},
+		{"uppercase hexadecimal IPv4", "http://0X7F000001", true, "", ""},
+		{"hexadecimal IPv4 with leading zeros", "http://0x007f000001", true, "", ""},
+		{"uppercase mixed hexadecimal IPv4", "http://127.0X0.0.1", true, "", ""},
+		{"invalid hex hostname", "http://0xgg.example", false, "0xgg.example", "80"},
+		{"hex-like DNS label", "http://0x7f.example", false, "0x7f.example", "80"},
+		{"hex-like DNS labels", "http://dead.beef.example", false, "dead.beef.example", "80"},
 		{"five-part IPv4", "http://127.0.0.1.1", true, "", ""},
 	}
 
