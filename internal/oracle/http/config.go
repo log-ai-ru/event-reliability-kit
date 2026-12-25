@@ -29,7 +29,7 @@ type Config struct {
 }
 
 func (c Config) Validate() error {
-	if c.OracleID == "" {
+	if strings.TrimSpace(string(c.OracleID)) == "" {
 		return errors.New("oracle ID is required")
 	}
 
@@ -61,7 +61,7 @@ func (c Config) Validate() error {
 	seen := make(map[model.TargetID]struct{}, len(c.Targets))
 
 	for _, target := range c.Targets {
-		if target.ID == "" || strings.TrimSpace(target.URL) == "" {
+		if strings.TrimSpace(string(target.ID)) == "" || strings.TrimSpace(target.URL) == "" {
 			return errors.New("target ID and URL are required")
 		}
 

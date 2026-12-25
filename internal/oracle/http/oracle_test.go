@@ -487,3 +487,17 @@ func TestObserveDoesNotRetry(t *testing.T) {
 		t.Fatalf("request count = %d, want 1", got)
 	}
 }
+
+func TestConfigValidateRejectsWhitespaceIdentifiers(t *testing.T) {
+	config := testOracleConfig("http://127.0.0.1:8080")
+	config.OracleID = "   "
+	if err := config.Validate(); err == nil {
+		t.Fatal("expected whitespace Oracle ID to be rejected")
+	}
+
+	config = testOracleConfig("http://127.0.0.1:8080")
+	config.Targets[0].ID = " \t "
+	if err := config.Validate(); err == nil {
+		t.Fatal("expected whitespace target ID to be rejected")
+	}
+}
