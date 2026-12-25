@@ -630,7 +630,7 @@ type ObservationPort interface {
 }
 
 type EvidenceCollector interface {
-    Append(event evidence.Event) (sequence uint64, err error)
+    Append(command evidence.AppendCommand) (sequence uint64, err error)
     Finalize(request evidence.FinalizationRequest) (evidence.Snapshot, error)
 }
 
@@ -967,6 +967,15 @@ Architecture and documentation must distinguish:
 The MVP guarantees only the first two when configured appropriately. It cannot guarantee the third for every user-provided HTTP endpoint.
 
 An Oracle may return eventually consistent state. The suite must define whether one final observation is sufficient or whether a bounded observation policy is needed. Do not add implicit polling or retries. If bounded polling is later supported, it must be explicit in the suite, bounded by deadline/attempt count, and fully represented in evidence. The initial implementation should prefer one clearly timed final observation unless a concrete scenario requires otherwise.
+
+Observation timing is defined as follows:
+
+- `Observation.observedAt` represents the wall-clock time at which Oracle observation acquisition completes, whether successfully or with an acquisition error.
+- `observationCompletedElapsedNS` represents the monotonic elapsed time from the run origin at that same acquisition-completion point.
+- `EvidenceEvent.elapsed_ns` represents the separate time at which the Evidence Collector registers `ObservationRecorded`.
+- The Runner derives the monotonic elapsed value from the acquisition-completion timestamp and the run origin. Oracle implementations MUST NOT supply or override run-relative elapsed values.
+- The acquisition-completion timestamp and its derived elapsed value MUST be captured before the observation is appended to the Evidence Collector.
+- If acquisition completion timing is unavailable, the observation MUST be recorded as an acquisition error with an appropriate safe error category; the Collector MUST NOT substitute its own registration time.
 
 ## 13. Invariant evaluation boundary
 

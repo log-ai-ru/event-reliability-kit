@@ -886,35 +886,38 @@ The payload MUST own its configuration value.
 
 ### 9.5 ScenarioPlanEvidence
 
-The evidence plan MUST be a typed, immutable representation of the normalized declarative scenario plan.
+`ScenarioPlanEvidence` is the immutable evidence representation of the complete normalized `ScenarioPlan` accepted by the Runner.
 
 ```go
 type ScenarioPlanEvidence struct {
-    scenarioType string
-    parameters   model.JSONValue
-    events       []PlannedLogicalEvent
-    deliveries   []PlannedDelivery
-    concurrency  *ConcurrencyPlan
-    constraints  ScenarioConstraints
+    scenarioType      string
+    events            []PlannedLogicalEvent
+    steps             []PlannedStep
+    concurrencyGroups []ConcurrencyGroup
+    constraints       ScenarioConstraints
 }
 
 type PlannedLogicalEvent struct {
-    eventID model.EventID
-    version uint64
-    payload model.JSONValue
-    order   uint64
+    eventID      model.EventID
+    version      uint64
+    logicalOrder uint64
+    payload      model.JSONValue
 }
 
-type PlannedDelivery struct {
+type PlannedStep struct {
+    scenarioStep uint64
     eventID      model.EventID
     targetID     model.TargetID
     order        uint64
-    attemptOrder uint64
 }
 
-type ConcurrencyPlan struct {
-    workerCount uint64
-    barrier     BarrierPlan
+type ConcurrencyGroup struct {
+    groupID              string
+    scenarioSteps        []uint64
+    workerCount          uint64
+    barrier              BarrierPlan
+    minOverlapAttempts   uint64
+    minOverlapDurationNS uint64
 }
 
 type BarrierPlan struct {
@@ -928,33 +931,45 @@ type ScenarioConstraints struct {
 }
 ```
 
-All fields MUST be private.
+All fields MUST remain private. Constructors MUST validate inputs and establish independent ownership. Accessors MUST return defensive copies.
 
-The constructor MUST validate:
+The logical event catalogue MUST preserve logical ordering, event identifiers, versions, and policy-safe payload evidence. Ordered plan steps MUST independently preserve delivery ordering and references to logical events. Multiple delivery steps MAY reference the same logical event.
 
-- scenario type;
-- valid JSON parameters;
-- unique logical event IDs;
-- nonzero logical event versions;
-- valid target IDs;
-- valid ordering values;
-- references to declared logical events;
-- concurrency and barrier consistency;
-- scenario-specific constraints.
+Concurrent groups MUST preserve step membership, worker count, barrier requirements, and overlap thresholds. `minOverlapAttempts` MUST be at least 2. `minOverlapDurationNS` MUST be positive. Group size MUST be at least `minOverlapAttempts`.
 
-The plan MUST preserve the complete normalized declarative plan required to reconstruct the intended scenario sequence.
+Concurrency thresholds describe client-side HTTP-operation overlap and MUST NOT be interpreted as proof of simultaneous target-side handler execution.
+
+The constructor MUST reject invalid event references, duplicate identifiers or ordering positions, invalid target references, invalid group membership, inconsistent barriers, missing overlap thresholds, and invalid execution constraints.
+
+The representation MUST NOT contain runtime delivery IDs, runtime timestamps, evidence sequence numbers, resolved destination URLs, credentials, or secrets.
+
+`ScenarioPlanEvidence` MUST represent the exact normalized plan accepted by the Runner and MUST NOT be modified after its `ScenarioPlanned` event has been appended.
 
 The scenario ID MUST exist only in the Envelope.
 
-Runtime-generated delivery IDs, runtime timestamps and execution results MUST NOT appear in the plan.
+The constructor MUST validate:
+- supported scenario type;
+- unique logical event identifiers;
+- nonzero logical event versions;
+- valid target identifiers;
+- valid logical event ordering positions;
+- valid plan step ordering positions;
+- references to declared logical events;
+- unique scenario-step identifiers;
+- valid concurrency group membership;
+- consistency between group membership, worker count, and barrier requirements;
+- valid scenario-specific execution constraints.
 
-**Compatibility requirement:** these declarations are the evidence representation contract. Before implementation, their fields MUST be reconciled against the authoritative `ScenarioPlan` declaration in Architecture. Any additional authoritative plan field MUST be represented explicitly here; it MUST NOT be discarded or hidden in an arbitrary map.
+Runtime execution results MUST NOT appear in the plan.
+
+**Compatibility requirement:** every execution-affecting field in the authoritative normalized `ScenarioPlan` MUST be represented explicitly in `ScenarioPlanEvidence`. No authoritative plan field may be discarded or hidden in an arbitrary map.
 
 ### 9.6 ScenarioPlannedPayload
 
 ```go
 type ScenarioPlannedPayload struct {
-    plan ScenarioPlanEvidence
+    effectiveParameters model.JSONValue
+    plan                ScenarioPlanEvidence
 }
 ```
 
@@ -979,7 +994,7 @@ type ObservationRecordedPayload struct {
     oracleID      *model.OracleID
     safeState     *model.JSONValue
     errorCategory *model.ErrorCategory
-    observedAtNS  *uint64
+    observationCompletedElapsedNS  uint64
     stateDigest   string
 }
 ```
@@ -988,11 +1003,12 @@ The safe state MUST be a separately generated evidence projection.
 
 It MUST NOT be the full Observation.
 
+Observation completion elapsed time MUST be present for both successful acquisition and acquisition failure.
+
 For successful acquisition:
 
 - safe state MUST be present;
 - error category MUST be absent;
-- observation timing MUST be present when required by the timing contract.
 
 For acquisition failure:
 
@@ -1000,15 +1016,19 @@ For acquisition failure:
 - error category MUST be present;
 - the failure MUST remain an explicit acquisition-error record.
 
+The Runner derives observation completion elapsed time from `Observation.ObservedAt()` and the run origin using monotonic time.
+
+The value MUST represent the acquisition-completion point, not Evidence Collector registration time.
+
 Pointer inputs MUST be copied.
 
 ### 9.9 DeliverySkippedPayload
 
 ```go
 type DeliverySkippedPayload struct {
-    targetID      model.TargetID
     attemptNumber uint64
-    reasonCode    string
+    scenarioStep  uint64
+    skipReason    string
 }
 ```
 
@@ -1020,8 +1040,9 @@ Delivery and event IDs are carried by the Envelope.
 
 ```go
 type DeliveryStartedPayload struct {
-    targetID      model.TargetID
-    attemptNumber uint64
+    attemptNumber             uint64
+    scenarioStep              uint64
+    runnerDispatchedElapsedNS uint64
 }
 ```
 
@@ -1068,8 +1089,14 @@ Unknown transport outcome MUST NOT be converted into proof of non-execution.
 ### 9.13 ScenarioCompletedPayload
 
 ```go
+type OverlapMeasurement struct {
+    groupID                  string
+    maxSimultaneousAttempts  uint64
+    qualifyingDurationNS    uint64
+}
+
 type ScenarioCompletedPayload struct {
-    status ScenarioStatus
+    status model.ScenarioStatus
 
     plannedAttempts         uint64
     materializedAttempts   uint64
@@ -1078,6 +1105,10 @@ type ScenarioCompletedPayload struct {
     interruptedAttempts    uint64
     skippedAttempts        uint64
     unmaterializedAttempts uint64
+
+    overlapMeasurements []OverlapMeasurement
+    unmetRequirements   []string
+    errorCategory       *model.ErrorCategory
 }
 ```
 
@@ -1089,14 +1120,41 @@ A mismatch MUST cause Append to fail without changing Collector state or sequenc
 
 Caller-provided values MUST NOT override Collector-derived values.
 
+Overlap measurements MUST identify a configured concurrency group by its group ID.
+
+Each group ID MUST occur at most once in `overlapMeasurements`.
+
+`maxSimultaneousAttempts` MUST be derived from valid client-side HTTP-operation intervals and MUST NOT exceed the configured group size.
+
+`qualifyingDurationNS` MUST represent the longest contiguous monotonic interval during which the active operation count meets the configured minimum overlap threshold.
+
+The Collector MUST validate overlap measurements against the corresponding normalized scenario plan.
+
+`unmetRequirements` MUST contain safe, bounded requirement identifiers and MUST NOT contain raw target responses, credentials, or other sensitive data.
+
+`errorCategory`, when present, MUST be a valid `model.ErrorCategory`.
+
+For concurrency requirements:
+
+- insufficient valid intervals MUST produce a concurrency requirement error;
+- qualifying overlap below the configured threshold MUST produce a concurrency requirement error;
+- either condition MUST set the scenario status to `ScenarioError`;
+- the unmet requirement MUST be identified in `unmetRequirements`;
+- the scenario error MUST NOT be converted into a business invariant failure;
+- any supplied error category MUST be a valid `model.ErrorCategory`.
+
+
 ### 9.14 InvariantEvaluatedPayload
 
 ```go
 type InvariantEvaluatedPayload struct {
     invariantID   model.InvariantID
-    status        model.InvariantStatus
+    path          string
+    operator      model.InvariantOperator
+    result        model.InvariantStatus
     actual        *model.JSONValue
     expected      *model.JSONValue
+    diagnostic    string
     errorCategory *model.ErrorCategory
 }
 ```
@@ -1106,6 +1164,18 @@ Missing values MUST remain distinct from explicit `null`.
 PASS and FAIL MUST NOT contain an error category.
 
 ERROR MUST contain a valid evaluation error category.
+
+The invariant ID MUST identify an invariant defined in the validated suite.
+
+`path` MUST be a valid RFC 6901 JSON Pointer.
+
+`operator` MUST be one of the operators defined by `model.InvariantOperator`.
+
+`diagnostic` MUST be bounded and MUST NOT contain credentials, secrets, or unredacted sensitive data.
+
+`actual` and `expected` MUST be included only when permitted by the active redaction policy.
+
+The payload status MUST preserve the evaluator result without reinterpretation.
 
 ### 9.15 RunSummary
 
