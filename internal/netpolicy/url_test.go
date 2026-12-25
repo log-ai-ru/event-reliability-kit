@@ -1,0 +1,54 @@
+package netpolicy
+
+import "testing"
+
+func TestParseDestination(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		wantErr bool
+		host    string
+		port    string
+	}{
+		{"http default port", "http://localhost/path", false, "localhost", "80"},
+		{"https default port", "https://example.com", false, "example.com", "443"},
+		{"explicit port", "http://localhost:8080", false, "localhost", "8080"},
+		{"uppercase hostname", "http://LOCALHOST/", false, "localhost", "80"},
+		{"trailing root dot", "http://localhost./", false, "localhost", "80"},
+		{"IPv4", "http://127.0.0.1", false, "127.0.0.1", "80"},
+		{"IPv6", "http://[::1]:8080", false, "::1", "8080"},
+		{"IPv4 mapped IPv6", "http://[::ffff:192.0.2.1]", false, "192.0.2.1", "80"},
+		{"IPv4 leading zero", "http://192.168.001.1", true, "", ""},
+		{"IPv4 octet overflow", "http://256.1.1.1", true, "", ""},
+		{"IPv4 missing octet", "http://192.168.1", true, "", ""},
+		{"IPv6 zone", "http://[fe80::1%25en0]", true, "", ""},
+		{"malformed IPv6", "http://[:::1]", true, "", ""},
+		{"missing scheme", "localhost:8080", true, "", ""},
+		{"unsupported scheme", "ftp://localhost", true, "", ""},
+		{"userinfo", "http://user@localhost", true, "", ""},
+		{"fragment", "http://localhost/#fragment", true, "", ""},
+		{"backslash", "http://localhost\\@example.com", true, "", ""},
+		{"encoded host", "http://%6cocalhost", true, "", ""},
+		{"unicode hostname", "http://münich.example", true, "", ""},
+		{"invalid port", "http://localhost:99999", true, "", ""},
+		{"empty port", "http://localhost:", true, "", ""},
+		{"invalid label", "http://bad_name.example", true, "", ""},
+		{"short IPv4", "http://127.1", true, "", ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseDestination(tt.raw)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ParseDestination() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if err != nil {
+				return
+			}
+			if got.Host() != tt.host || got.Port() != tt.port {
+				t.Fatalf("got host=%q port=%q, want host=%q port=%q",
+					got.Host(), got.Port(), tt.host, tt.port)
+			}
+		})
+	}
+}

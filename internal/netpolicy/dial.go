@@ -1,0 +1,114 @@
+package netpolicy
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/netip"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type SafeDialer struct {
+	mode    NetworkMode
+	lookup  lookupIPFunc
+	timeout time.Duration
+}
+
+func NewSafeDialer(mode NetworkMode, timeout time.Duration) (*SafeDialer, error) {
+	if mode != NetworkModeLocalOnly && mode != NetworkModeExternalPublic {
+		return nil, errors.New("unsupported network mode")
+	}
+	if timeout <= 0 {
+		return nil, errors.New("dial timeout must be positive")
+	}
+
+	return &SafeDialer{
+		mode:    mode,
+		lookup:  net.DefaultResolver.LookupNetIP,
+		timeout: timeout,
+	}, nil
+}
+
+func (d *SafeDialer) DialContext(
+	ctx context.Context,
+	network string,
+	address string,
+) (net.Conn, error) {
+	if d == nil || d.lookup == nil {
+		return nil, errors.New("uninitialized safe dialer")
+	}
+	if ctx == nil {
+		return nil, errors.New("nil context")
+	}
+	if network != "tcp" && network != "tcp4" && network != "tcp6" {
+		return nil, errors.New("unsupported network")
+	}
+
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, fmt.Errorf("invalid dial address: %w", err)
+	}
+
+	portNumber, err := strconv.Atoi(port)
+	if err != nil || portNumber < 1 || portNumber > 65535 {
+		return nil, errors.New("invalid dial port")
+	}
+
+	addresses, err := resolveHost(ctx, host, d.mode, d.lookup)
+	if err != nil {
+		return nil, err
+	}
+
+	var failures []error
+
+	for _, ip := range addresses {
+		if network == "tcp4" && !ip.Is4() {
+			continue
+		}
+		if network == "tcp6" && !ip.Is6() {
+			continue
+		}
+
+		dialer := net.Dialer{Timeout: d.timeout}
+		target := net.JoinHostPort(ip.String(), strconv.Itoa(portNumber))
+
+		conn, dialErr := dialer.DialContext(ctx, network, target)
+		if dialErr != nil {
+			failures = append(failures, dialErr)
+			continue
+		}
+
+		remoteHost, _, splitErr := net.SplitHostPort(conn.RemoteAddr().String())
+		if splitErr != nil {
+			conn.Close()
+			failures = append(failures, splitErr)
+			continue
+		}
+
+		actualIP, parseErr := netip.ParseAddr(strings.Trim(remoteHost, "[]"))
+		if parseErr != nil {
+			conn.Close()
+			failures = append(failures, parseErr)
+			continue
+		}
+		if actualIP.Is4In6() {
+			actualIP = actualIP.Unmap()
+		}
+		if actualIP != ip {
+			conn.Close()
+			failures = append(failures, errors.New("connected IP differs from validated IP"))
+			continue
+		}
+
+		return conn, nil
+	}
+
+	if len(failures) == 0 {
+		return nil, errors.New("no DNS addresses compatible with network")
+	}
+
+	return nil, errors.Join(failures...)
+}
