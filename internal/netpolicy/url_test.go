@@ -22,6 +22,7 @@ func TestParseDestination(t *testing.T) {
 		{"IPv4 octet overflow", "http://256.1.1.1", true, "", ""},
 		{"IPv4 missing octet", "http://192.168.1", true, "", ""},
 		{"IPv6 zone", "http://[fe80::1%25en0]", true, "", ""},
+		{"IPv6 raw zone", "http://[fe80::1%en0]", true, "", ""},
 		{"malformed IPv6", "http://[:::1]", true, "", ""},
 		{"missing scheme", "localhost:8080", true, "", ""},
 		{"unsupported scheme", "ftp://localhost", true, "", ""},
