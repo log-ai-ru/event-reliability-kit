@@ -930,6 +930,25 @@ For arbitrary targets, a client timeout or connection close means only that the 
 
 The controlled post-commit acknowledgement fault is represented as separate fault-injection evidence. It is not inferred from `DeliveryInterrupted` or from delivery transport metadata.
 
+**Fault-injection evidence contract**
+
+The evidence event type is `FaultInjectionRecorded`. Its envelope context MUST identify the `scenario_id`, `event_id`, and `delivery_id` associated with the controlled fault.
+
+The event is permitted only for a planned `ambiguous-ack` scenario and a delivery that has already entered the `STARTED` state.
+
+Its immutable payload contains:
+
+- `fault_point`: exactly `AFTER_COMMIT_BEFORE_ACK`;
+- `triggered`: MUST be `true`;
+- `commit_confirmed`: MUST be `true`;
+- `acknowledgement_suppressed`: MUST be `true`.
+
+The event records the controlled demo fault only. It MUST NOT be used to establish business state for arbitrary targets or to infer commit from transport outcomes.
+
+At most one `FaultInjectionRecorded` event is permitted for a delivery. Recording this event MUST NOT change the delivery lifecycle, transport outcome, or delivery counters.
+
+The event MUST be included in canonical evidence serialization and covered by the evidence digest.
+
 ### 11.4 Concurrent
 
 The scenario plan defines a bounded concurrent group, its delivery steps, barrier requirements, `min_overlap_attempts`, and `min_overlap_duration`.
