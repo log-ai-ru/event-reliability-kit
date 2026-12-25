@@ -122,3 +122,27 @@ func TestResolveHostRejectsInvalidInput(t *testing.T) {
 		t.Fatal("expected nil lookup rejection")
 	}
 }
+
+func TestResolveHostRejectsCancelledContextForIPLiteral(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	lookupCalled := false
+	lookup := func(context.Context, string, string) ([]netip.Addr, error) {
+		lookupCalled = true
+		return nil, nil
+	}
+
+	_, err := resolveHost(
+		ctx,
+		"8.8.8.8",
+		NetworkModeExternalPublic,
+		lookup,
+	)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got error %v, want context.Canceled", err)
+	}
+	if lookupCalled {
+		t.Fatal("DNS lookup must not be called for an IP literal")
+	}
+}

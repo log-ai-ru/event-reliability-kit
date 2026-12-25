@@ -23,6 +23,9 @@ func resolveHost(
 	if ctx == nil {
 		return nil, errors.New("nil context")
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if lookup == nil {
 		return nil, errors.New("nil DNS lookup function")
 	}
@@ -51,6 +54,9 @@ func resolveHost(
 
 	addresses, err := lookup(ctx, "ip", absoluteHost)
 	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if len(addresses) == 0 {
