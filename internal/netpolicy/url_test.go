@@ -18,6 +18,11 @@ func TestParseDestination(t *testing.T) {
 		{"explicit port", "http://localhost:8080", false, "localhost", "8080"},
 		{"uppercase hostname", "http://LOCALHOST/", false, "localhost", "80"},
 		{"trailing root dot", "http://localhost./", false, "localhost", "80"},
+		{"double trailing dot", "http://localhost../", true, "", ""},
+		{"double trailing dot FQDN", "http://example.com../", true, "", ""},
+		{"root-only hostname", "http://./", true, "", ""},
+		{"trailing dot FQDN", "http://example.com./", false, "example.com", "80"},
+
 		{"IPv4", "http://127.0.0.1", false, "127.0.0.1", "80"},
 		{"IPv6", "http://[::1]:8080", false, "::1", "8080"},
 		{"IPv4 mapped IPv6", "http://[::ffff:192.0.2.1]", false, "192.0.2.1", "80"},
