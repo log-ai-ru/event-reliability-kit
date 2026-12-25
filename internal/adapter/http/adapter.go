@@ -45,13 +45,12 @@ func NewAdapter(config Config) (*Adapter, error) {
 
 	targets := make(map[model.TargetID]TargetConfig, len(config.Targets))
 	for _, target := range config.Targets {
-		destination, err := netpolicy.ParseDestination(target.URL)
+		_, err := netpolicy.ParseDestination(target.URL)
 		if err != nil {
 			netpolicy.CloseHTTPClient(client)
 			return nil, err
 		}
 
-		_ = destination
 		target.Headers = target.Headers.Clone()
 		targets[target.ID] = target
 	}
