@@ -84,8 +84,14 @@ func mustParsePrefixes(values []string) []netip.Prefix {
 	return prefixes
 }
 
+var globalIPv6Prefix = netip.MustParsePrefix("2000::/3")
+
 func isPublicUnicast(addr netip.Addr) bool {
 	if !addr.IsValid() || !addr.IsGlobalUnicast() {
+		return false
+	}
+
+	if addr.Is6() && !globalIPv6Prefix.Contains(addr) {
 		return false
 	}
 

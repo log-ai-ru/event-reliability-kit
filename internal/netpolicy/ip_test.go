@@ -19,6 +19,8 @@ func TestValidateIP(t *testing.T) {
 		{"private IPv4 external", "192.168.1.1", NetworkModeExternalPublic, true},
 		{"public IPv4 external", "8.8.8.8", NetworkModeExternalPublic, false},
 		{"public IPv6 external", "2606:4700:4700::1111", NetworkModeExternalPublic, false},
+		{"reserved IPv6 external", "4000::1", NetworkModeExternalPublic, true},
+		{"unallocated IPv6 external", "8000::1", NetworkModeExternalPublic, true},
 		{"loopback external", "127.0.0.1", NetworkModeExternalPublic, true},
 		{"link local external", "169.254.1.1", NetworkModeExternalPublic, true},
 		{"documentation IPv4 external", "192.0.2.1", NetworkModeExternalPublic, true},
