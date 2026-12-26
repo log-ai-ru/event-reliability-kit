@@ -118,9 +118,12 @@ func TestAdapterRejectsUnknownTarget(t *testing.T) {
 	}
 	defer adapter.Close()
 
-	_, err = adapter.Deliver(context.Background(), testCommand(t, "unknown"))
+	result, err := adapter.Deliver(context.Background(), testCommand(t, "unknown"))
 	if err == nil {
 		t.Fatal("expected unknown target error")
+	}
+	if result.Outcome() != model.TransportNotSent {
+		t.Fatalf("outcome = %q, want NOT_SENT", result.Outcome())
 	}
 }
 
@@ -346,5 +349,40 @@ func TestAdapterCancellationReturnsUnknownOutcome(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("delivery did not return after cancellation")
+	}
+}
+
+func TestAdapterPreCancelledContextReturnsNotSent(t *testing.T) {
+	received := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received <- struct{}{}
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer server.Close()
+
+	config := validTestConfig()
+	config.Targets[0].URL = server.URL
+
+	adapter, err := NewAdapter(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer adapter.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	result, err := adapter.Deliver(ctx, testCommand(t, config.Targets[0].ID))
+	if err == nil {
+		t.Fatal("expected context cancellation error")
+	}
+	if result.Outcome() != model.TransportNotSent {
+		t.Fatalf("outcome = %q, want NOT_SENT", result.Outcome())
+	}
+
+	select {
+	case <-received:
+		t.Fatal("server received a request despite pre-cancelled context")
+	default:
 	}
 }

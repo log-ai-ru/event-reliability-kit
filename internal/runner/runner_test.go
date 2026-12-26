@@ -327,6 +327,165 @@ func TestRunDeliveryFailureProducesExperimentError(t *testing.T) {
 	}
 }
 
+type sequenceDelivery struct {
+	commands []model.DeliveryCommand
+	results  []model.DeliveryResult
+	errs     []error
+}
+
+func (d *sequenceDelivery) Deliver(
+	_ context.Context,
+	command model.DeliveryCommand,
+) (model.DeliveryResult, error) {
+	index := len(d.commands)
+	d.commands = append(d.commands, command)
+	if index >= len(d.results) {
+		return model.DeliveryResult{}, errors.New("unexpected delivery attempt")
+	}
+	return d.results[index], d.errs[index]
+}
+
+func TestRunAmbiguousAckPreservesUnknownOutcomeAfterRetry(t *testing.T) {
+	origin := time.Now()
+	collector, err := evidence.NewCollector(origin, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	targetID := model.TargetID("target-1")
+	eventID := model.EventID("event-1")
+
+	payload, err := model.ParseJSONValue([]byte(`{"value":1}`), 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event, err := model.NewLogicalEvent(eventID, 1, payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	parameters, err := model.ParseJSONValue([]byte(`{}`), 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	constraints, err := evidence.NewScenarioConstraints(uint64(time.Minute), 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := scenarios.NewScenarioInput(
+		"ambiguous-ack",
+		[]model.LogicalEvent{event},
+		[]model.TargetID{targetID},
+		parameters,
+		constraints,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	metadata, err := model.NewResponseMetadata(nil, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unknown, err := model.NewDeliveryResult(
+		model.TransportOutcomeUnknown, nil, nil, nil,
+		metadata, model.ErrorTransport,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := 200
+	received, err := model.NewDeliveryResult(
+		model.TransportResponseReceived, nil, nil, &status,
+		metadata, "",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	state, err := model.ParseJSONValue([]byte(`{"count":1}`), 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delivery := &sequenceDelivery{
+		results: []model.DeliveryResult{unknown, received},
+		errs:    []error{errors.New("acknowledgement lost"), nil},
+	}
+
+	runner, err := New(
+		delivery,
+		staticOracle{targetID: targetID, state: state},
+		testEvaluator{},
+		collector,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result, snapshot, err := runner.Run(context.Background(), RunRequest{
+		RunID:           model.RunID("run-ambiguous-ack"),
+		SuiteID:         model.SuiteID("suite-1"),
+		SuiteVersion:    "1.0.0",
+		SuiteDigest:     "digest",
+		BinaryVersion:   "test",
+		EffectiveConfig: testRunConfig(t),
+		Scenarios: []ScenarioJob{{
+			ID:      model.ScenarioID("scenario-1"),
+			Input:   input,
+			Planner: scenarios.AmbiguousAckPlanner{},
+		}},
+		TargetIDs: []model.TargetID{targetID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if result.Status() != model.ExperimentError {
+		t.Fatalf("expected experiment ERROR, got %v", result.Status())
+	}
+	if len(delivery.commands) != 2 {
+		t.Fatalf("expected 2 delivery attempts, got %d", len(delivery.commands))
+	}
+
+	first := delivery.commands[0]
+	second := delivery.commands[1]
+
+	if first.LogicalEvent().ID() != second.LogicalEvent().ID() {
+		t.Fatal("retry must use the same logical event ID")
+	}
+	if first.Attempt().EventID() != second.Attempt().EventID() {
+		t.Fatal("retry attempts must reference the same event ID")
+	}
+	if first.Attempt().ID() == second.Attempt().ID() {
+		t.Fatal("retry must use a new delivery ID")
+	}
+	if first.Attempt().AttemptNumber() != 1 || second.Attempt().AttemptNumber() != 2 {
+		t.Fatalf(
+			"expected attempt numbers 1 and 2, got %d and %d",
+			first.Attempt().AttemptNumber(),
+			second.Attempt().AttemptNumber(),
+		)
+	}
+
+	scenariosResult := result.ScenarioResults()
+	if len(scenariosResult) != 1 || scenariosResult[0].Status() != model.ScenarioError {
+		t.Fatal("expected the ambiguous-ack scenario to remain in ERROR")
+	}
+
+	var completed int
+	for _, event := range snapshot.Events() {
+		if event.Type() == evidence.EventDeliveryCompleted {
+			completed++
+		}
+	}
+	if completed != 2 {
+		t.Fatalf("expected 2 DeliveryCompleted events, got %d", completed)
+	}
+	if snapshot.Events()[len(snapshot.Events())-1].Type() != evidence.EventRunFinalized {
+		t.Fatal("missing RunFinalized")
+	}
+}
+
 func testRunConfig(t *testing.T) evidence.EffectiveRunConfig {
 	t.Helper()
 

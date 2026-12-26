@@ -75,26 +75,22 @@ func (a *Adapter) Deliver(
 	command model.DeliveryCommand,
 ) (model.DeliveryResult, error) {
 	if a == nil || a.client == nil {
-		return model.DeliveryResult{}, errors.New("HTTP adapter is not initialized")
+		return notSentResult(errors.New("HTTP adapter is not initialized"), model.ErrorConfigInvalid)
 	}
 	if ctx == nil {
-		return model.DeliveryResult{}, errors.New("context is required")
+		return notSentResult(errors.New("context is required"), model.ErrorConfigInvalid)
 	}
 
 	a.mu.RLock()
 	target, ok := a.targets[command.TargetID()]
 	a.mu.RUnlock()
 	if !ok {
-		return model.DeliveryResult{}, errors.New("unknown target ID")
+		return notSentResult(errors.New("unknown target ID"), model.ErrorConfigInvalid)
 	}
 
 	payload := command.LogicalEvent().Payload().CanonicalBytes()
-	var err error
-	if err != nil {
-		return model.DeliveryResult{}, err
-	}
 	if uint64(len(payload)) > a.maxPayloadBytes {
-		return model.DeliveryResult{}, errors.New("request payload exceeds configured limit")
+		return notSentResult(errors.New("request payload exceeds configured limit"), model.ErrorConfigInvalid)
 	}
 
 	requestCtx, cancel := context.WithTimeout(ctx, a.timeout)
@@ -107,14 +103,17 @@ func (a *Adapter) Deliver(
 		bytes.NewReader(payload),
 	)
 	if err != nil {
-		return model.DeliveryResult{}, err
+		return notSentResult(err, model.ErrorConfigInvalid)
 	}
-
 	req.Header = target.Headers.Clone()
 	if req.Header == nil {
 		req.Header = make(http.Header)
 	}
 	req.Header.Set("Content-Type", "application/json")
+
+	if err := requestCtx.Err(); err != nil {
+		return notSentResult(err, model.ErrorCancelled)
+	}
 
 	started := time.Now()
 	response, requestErr := a.client.Do(req)
@@ -203,4 +202,20 @@ func errorCategory(err error) model.ErrorCategory {
 		return model.ErrorTransport
 	}
 	return ""
+}
+
+func notSentResult(cause error, category model.ErrorCategory) (model.DeliveryResult, error) {
+	result, err := model.NewDeliveryResult(
+		model.TransportNotSent,
+		nil,
+		nil,
+		nil,
+		model.ResponseMetadata{},
+		category,
+	)
+	if err != nil {
+		return model.DeliveryResult{}, err
+	}
+
+	return result, cause
 }

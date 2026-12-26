@@ -11,7 +11,6 @@ const (
 	EventDeliveryStarted        EventType = "DeliveryStarted"
 	EventDeliveryCompleted      EventType = "DeliveryCompleted"
 	EventDeliveryInterrupted    EventType = "DeliveryInterrupted"
-	EventFaultInjectionRecorded EventType = "FaultInjectionRecorded"
 	EventScenarioCompleted      EventType = "ScenarioCompleted"
 	EventInvariantEvaluated     EventType = "InvariantEvaluated"
 	EventRunFinalized           EventType = "RunFinalized"

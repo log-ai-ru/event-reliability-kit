@@ -24,10 +24,6 @@ func validateEventContext(eventType EventType, context EnvelopeContext) error {
 		if !hasScenario || !hasEvent || !hasDelivery || hasTarget {
 			return errors.New("delivery event requires scenario, event, and delivery IDs")
 		}
-	case EventFaultInjectionRecorded:
-		if !hasScenario || !hasEvent || !hasDelivery || hasTarget {
-			return errors.New("fault injection event requires scenario, event, and delivery IDs")
-		}
 
 	case EventObservationRecorded:
 		if !hasTarget || hasEvent || hasDelivery {
