@@ -2004,15 +2004,7 @@ The current CI runtime matrix covers the following platform targets:
 | Windows | amd64 | windows-2025 |
 | Windows | arm64 | windows-11-arm |
 
-The CI matrix covers these six native platform targets with Go 1.27.x, for six runtime-test jobs. The race detector runs on Linux and macOS; it is not enabled on Windows. A platform is not declared runtime-validated until its native CI test job passes. Cross-compilation is supplemental and does not satisfy the runtime-test requirement. Until the matrix has completed successfully, platform availability remains a target rather than a verified runtime-support guarantee. If a CI runner for a listed platform is unavailable, the support claim must be narrowed rather than inferred.
-
-**GitHub-hosted macOS ARM64 runner availability**
-
-The macOS ARM64 runtime-test job remains enabled in the six-platform CI matrix. Recent GitHub Actions runs have encountered hosted-runner allocation failures for `macos-15` due to reported capacity constraints. In the affected run, the job did not reach test execution; this is an infrastructure availability issue, not a test failure.
-
-Native macOS ARM64 validation was completed locally on Apple Silicon with Go 1.27.5: `go test ./...`, `go test -race ./...`, `go vet ./...`, and `go build ./cmd/erk` passed. This local validation is distinct from GitHub-hosted CI validation.
-
-Until a native macOS ARM64 job completes successfully on GitHub-hosted infrastructure, that hosted CI target remains unverified. Maintainers should retry jobs that fail before runner acquisition and must not report hosted macOS ARM64 CI as passed based on results from other platforms.
+The CI matrix covers these six native platform targets with Go 1.27.x, for six runtime-test jobs. All six native platform jobs, including macOS ARM64, completed successfully in GitHub Actions run `52110921780`. The race detector runs on Linux and macOS; it is not enabled on Windows. A platform is declared runtime-validated when its native CI test job passes. Cross-compilation is supplemental and does not satisfy the runtime-test requirement.
 
 
 ### 23.3 Implementation constraints
