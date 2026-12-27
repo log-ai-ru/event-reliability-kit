@@ -34,16 +34,16 @@ type observationLifecycle struct {
 }
 
 type collectorState struct {
-	scenarios       map[model.ScenarioID]*scenarioLifecycle
-	deliveries      map[model.DeliveryID]*deliveryLifecycle
-	observations    map[model.TargetID]*observationLifecycle
+	scenarios    map[model.ScenarioID]*scenarioLifecycle
+	deliveries   map[model.DeliveryID]*deliveryLifecycle
+	observations map[model.TargetID]*observationLifecycle
 }
 
 func newCollectorState() collectorState {
 	return collectorState{
-		scenarios:       make(map[model.ScenarioID]*scenarioLifecycle),
-		deliveries:      make(map[model.DeliveryID]*deliveryLifecycle),
-		observations:    make(map[model.TargetID]*observationLifecycle),
+		scenarios:    make(map[model.ScenarioID]*scenarioLifecycle),
+		deliveries:   make(map[model.DeliveryID]*deliveryLifecycle),
+		observations: make(map[model.TargetID]*observationLifecycle),
 	}
 }
 
