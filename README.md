@@ -37,7 +37,7 @@ implementation and automated tests. Latest stable release: <img src="https://img
 
 ## Requirements
 
-- Go 1.26 or later.
+- Go 1.27 or later.
 
 ## Build
 

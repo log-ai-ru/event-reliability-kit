@@ -305,6 +305,7 @@ func TestAdapterCancellationReturnsUnknownOutcome(t *testing.T) {
 		<-release
 	}))
 	defer server.Close()
+	defer close(release)
 
 	config := validTestConfig()
 	config.Targets[0].URL = server.URL
@@ -322,8 +323,8 @@ func TestAdapterCancellationReturnsUnknownOutcome(t *testing.T) {
 		result model.DeliveryResult
 		err    error
 	}
-	resultCh := make(chan deliveryResult, 1)
 
+	resultCh := make(chan deliveryResult, 1)
 	go func() {
 		result, err := adapter.Deliver(ctx, testCommand(t, "target-1"))
 		resultCh <- deliveryResult{result: result, err: err}
@@ -332,12 +333,10 @@ func TestAdapterCancellationReturnsUnknownOutcome(t *testing.T) {
 	select {
 	case <-started:
 	case <-time.After(3 * time.Second):
-		close(release)
 		t.Fatal("server did not receive request")
 	}
 
 	cancel()
-	close(release)
 
 	select {
 	case delivery := <-resultCh:

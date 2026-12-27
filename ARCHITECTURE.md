@@ -1987,9 +1987,9 @@ The module uses the Go standard library only and the module path `github.com/log
 
 ### 23.1 Go version policy
 
-The minimum supported Go version is **Go 1.26**. CI tests the latest available patch release in both supported Go release lines: Go 1.26 and Go 1.27. As checked on 2026-12-23, the official release history lists Go 1.27.5 and Go 1.26.12 as current patch releases. See the official [Go release history](https://go.dev/doc/devel/release).
+The minimum supported Go version is **Go 1.27**. CI tests the latest available patch release in the Go 1.27 release line. See the official [Go release history](https://go.dev/doc/devel/release).
 
-The `go` directive in `go.mod` is `1.26`. Patch versions are selected by CI/release automation and are not encoded as the module language version. Before each release, maintainers verify the current supported Go lines and update the matrix. A minimum-version increase requires a documented decision and release note.
+The `go` directive in `go.mod` is `1.27`. Patch versions are selected by CI/release automation and are not encoded as the module language version. Before each release, maintainers verify the current supported Go line and update the matrix. A minimum-version increase requires a documented decision and release note.
 
 ### 23.2 Supported release platforms
 
@@ -2004,7 +2004,7 @@ The current CI runtime matrix covers the following platform targets:
 | Windows | amd64 | windows-2025 |
 | Windows | arm64 | windows-11-arm |
 
-The CI matrix combines these six native platform targets with Go 1.26.x and Go 1.27.x, for twelve runtime-test jobs. The race detector runs on Linux and macOS; it is not enabled on Windows. A platform is not declared runtime-validated until its native CI test job passes. Cross-compilation is supplemental and does not satisfy the runtime-test requirement. Until the matrix has completed successfully, platform availability remains a target rather than a verified runtime-support guarantee. If a CI runner for a listed platform is unavailable, the support claim must be narrowed rather than inferred.
+The CI matrix covers these six native platform targets with Go 1.27.x, for six runtime-test jobs. The race detector runs on Linux and macOS; it is not enabled on Windows. A platform is not declared runtime-validated until its native CI test job passes. Cross-compilation is supplemental and does not satisfy the runtime-test requirement. Until the matrix has completed successfully, platform availability remains a target rather than a verified runtime-support guarantee. If a CI runner for a listed platform is unavailable, the support claim must be narrowed rather than inferred.
 
 ### 23.3 Implementation constraints
 
@@ -2056,7 +2056,7 @@ The following decisions are fixed at architecture level:
 19. Canonical four-component decimal IPv4 literals are accepted; ambiguous alternate IPv4 representations are rejected.
 20. Report encoding and filesystem publication are separate. Each artifact is atomically published without overwriting an existing destination; JSON/Markdown pair publication may be partial and is reported as such.
 21. Evidence Snapshot serialization has a stable schema-versioned canonical representation. The evidence digest uses SHA-256 over that canonical representation according to §15.9.
-22. Minimum Go version is 1.26; CI covers Go 1.26 and 1.27.
+22. Minimum Go version is 1.27; CI covers Go 1.27.
 23. The CI runtime matrix targets Linux amd64/arm64, macOS amd64/arm64, and Windows amd64/arm64; runtime support requires passing native CI jobs.
 24. External-target execution requires a prominent warning and explicit operator acknowledgement. ERK does not treat `--allow-external` as authorization or as an indication that production testing is safe.
 25. CLI Oracle and local process execution are deferred and excluded from the MVP and v1.0.0. Any future implementation requires a separate scope decision and must satisfy §17. A suite must never enable it or widen operator permissions.
