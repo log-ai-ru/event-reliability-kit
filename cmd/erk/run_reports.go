@@ -126,5 +126,5 @@ func writeReportAtomically(path string, data []byte) error {
 		return err
 	}
 
-	return os.Rename(tempPath, path)
+	return os.Link(tempPath, path)
 }

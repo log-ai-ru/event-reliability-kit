@@ -1,6 +1,6 @@
 # ERK CLI Contract
 
-Version: 1.0.0-draft
+Version: 1.0.0
 
 ## 1. General
 
@@ -117,8 +117,7 @@ Exit-code mapping:
 4. Finalized experiment status `FAIL`: 1.
 5. Finalized experiment status `PASS` with artifact status `PARTIAL`
    or `FAILED`: 5.
-6. Finalized experiment status `PASS` with artifact status `WRITTEN`
-   or `NOT_REQUESTED`: 0.
+6. Finalized experiment status `PASS` with artifact status `WRITTEN`: 0.
 
 The CLI MUST map the finalized experiment status produced by the Runner.
 It MUST NOT independently recalculate experiment status.
@@ -137,7 +136,6 @@ Artifact status values:
 - `WRITTEN`: every requested artifact was published successfully.
 - `PARTIAL`: at least one requested artifact was published and at least one was not.
 - `FAILED`: no requested artifact was published successfully.
-- `NOT_REQUESTED`: no report output was requested.
 
 The CLI MUST identify the publication result of each requested artifact.
 A partial publication MUST NOT cause successful artifacts to be overwritten

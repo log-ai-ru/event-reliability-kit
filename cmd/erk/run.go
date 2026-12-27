@@ -160,6 +160,7 @@ func runCommand(args []string) int {
 		)
 	}
 
+	fmt.Fprintf(os.Stderr, "artifacts: %s\n", artifactResult)
 	switch status {
 	case "PASS":
 		if artifactResult != artifactsWritten {
