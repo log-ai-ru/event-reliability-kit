@@ -245,7 +245,13 @@ Tests in `cmd/erk` cover:
 - invalid and missing suite files;
 - valid suite validation;
 - list and describe commands;
-- version output.
+- version output;
+- `TestRunCommandWritesReports` exercises the complete CLI run command
+  against a local HTTP test server;
+- duplicate event delivery and final state observation through HTTP Oracle;
+- successful scenario and invariant results in the generated JSON report;
+- JSON and Markdown report creation;
+- restrictive `0600` permissions on generated report files.
 
 ### Reports
 
