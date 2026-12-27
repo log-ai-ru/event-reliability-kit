@@ -2,10 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 func TestLostAckAndRetry(t *testing.T) {
@@ -74,5 +77,112 @@ func TestLostAckAndRetry(t *testing.T) {
 				t.Fatal("operation was not recorded")
 			}
 		})
+	}
+}
+
+func TestOutOfOrderHandling(t *testing.T) {
+	for _, test := range []struct {
+		name           string
+		safe           bool
+		wantOrder      []uint64
+		wantOutOfOrder uint64
+	}{
+		{
+			name:           "vulnerable preserves arrival order",
+			safe:           false,
+			wantOrder:      []uint64{2, 1},
+			wantOutOfOrder: 1,
+		},
+		{
+			name:           "safe restores logical order",
+			safe:           true,
+			wantOrder:      []uint64{1, 2},
+			wantOutOfOrder: 0,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			s := newServer(test.safe, false)
+			s.process(request{OperationID: "operation-2", Version: 2})
+			s.process(request{OperationID: "operation-1", Version: 1})
+
+			if s.state.OutOfOrderCount != test.wantOutOfOrder {
+				t.Fatalf("out-of-order count = %d, want %d",
+					s.state.OutOfOrderCount, test.wantOutOfOrder)
+			}
+			if len(s.state.AppliedVersions) != len(test.wantOrder) {
+				t.Fatalf("applied versions = %v, want %v",
+					s.state.AppliedVersions, test.wantOrder)
+			}
+			for i, version := range test.wantOrder {
+				if s.state.AppliedVersions[i] != version {
+					t.Fatalf("applied versions = %v, want %v",
+						s.state.AppliedVersions, test.wantOrder)
+				}
+			}
+			if s.state.ProcessedCount != 2 {
+				t.Fatalf("processed count = %d, want 2", s.state.ProcessedCount)
+			}
+		})
+	}
+}
+
+func TestConcurrentRequestsTrackOverlap(t *testing.T) {
+	s := newServer(false, false)
+	s.processingDelay = 100 * time.Millisecond
+	ts := httptest.NewServer(http.HandlerFunc(s.handleEvent))
+	defer ts.Close()
+
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	var wg sync.WaitGroup
+
+	for i := 1; i <= 2; i++ {
+		wg.Add(1)
+		go func(version int) {
+			defer wg.Done()
+			<-start
+
+			body := strings.NewReader(fmt.Sprintf(
+				`{"operation_id":"operation-%d","version":%d}`,
+				version, version,
+			))
+			req, err := http.NewRequest(http.MethodPost, ts.URL, body)
+			if err != nil {
+				errs <- err
+				return
+			}
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				errs <- err
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				errs <- fmt.Errorf("unexpected status: %d", resp.StatusCode)
+			}
+		}(i)
+	}
+
+	close(start)
+	wg.Wait()
+	close(errs)
+
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	s.mu.Lock()
+	maxActive := s.state.MaxActiveRequests
+	processed := s.state.ProcessedCount
+	s.mu.Unlock()
+
+	if maxActive < 2 {
+		t.Fatalf("max active requests = %d, want at least 2", maxActive)
+	}
+	if processed != 2 {
+		t.Fatalf("processed count = %d, want 2", processed)
 	}
 }

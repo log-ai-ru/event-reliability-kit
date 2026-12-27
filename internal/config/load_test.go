@@ -16,10 +16,10 @@ func TestLoadFile(t *testing.T) {
 		options LoadOptions
 		wantErr bool
 	}{
-		{"valid suite JSON", `{"suite_version":"1.0"}`, LoadOptions{}, false},
+		{"valid JSON", `{"version":"1.0.0"}`, LoadOptions{}, false},
 		{"empty file", "", LoadOptions{}, true},
-		{"malformed JSON", `{"suite_version":`, LoadOptions{}, true},
-		{"size limit", `{"suite_version":"1.0"}`, LoadOptions{MaxBytes: 4}, true},
+		{"malformed JSON", `{"version":`, LoadOptions{}, true},
+		{"size limit", `{"version":"1.0.0"}`, LoadOptions{MaxBytes: 4}, true},
 	}
 
 	for _, tt := range tests {

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"sync"
 	"time"
@@ -20,13 +21,23 @@ type Adapter struct {
 	targets          map[model.TargetID]TargetConfig
 	timeout          time.Duration
 	maxPayloadBytes  uint64
-	maxResponseBytes uint64
+	maxResponseBytes int64
 	mu               sync.RWMutex
 }
 
 func NewAdapter(config Config) (*Adapter, error) {
 	if err := config.Validate(); err != nil {
 		return nil, err
+	}
+	if config.ConnectionTimeoutNS > math.MaxInt64 ||
+		config.RequestTimeoutNS > math.MaxInt64 {
+		return nil, errors.New("HTTP timeout exceeds supported duration")
+	}
+	if config.MaxConcurrentRequests > uint64(math.MaxInt) {
+		return nil, errors.New("concurrency limit exceeds platform capacity")
+	}
+	if config.MaxResponseBytes >= math.MaxInt64 {
+		return nil, errors.New("maximum response size exceeds supported range")
 	}
 
 	mode := netpolicy.NetworkMode(config.NetworkMode)
@@ -60,7 +71,7 @@ func NewAdapter(config Config) (*Adapter, error) {
 		targets:          targets,
 		timeout:          time.Duration(config.RequestTimeoutNS),
 		maxPayloadBytes:  config.MaxPayloadBytes,
-		maxResponseBytes: config.MaxResponseBytes,
+		maxResponseBytes: int64(config.MaxResponseBytes),
 	}, nil
 }
 
@@ -135,10 +146,10 @@ func (a *Adapter) Deliver(
 	}
 	body, readErr := io.ReadAll(io.LimitReader(
 		response.Body,
-		int64(a.maxResponseBytes)+1,
+		a.maxResponseBytes+1,
 	))
 
-	if uint64(len(body)) > a.maxResponseBytes {
+	if int64(len(body)) > a.maxResponseBytes {
 		readErr = errors.New("response body exceeds configured limit")
 		body = body[:a.maxResponseBytes]
 	}

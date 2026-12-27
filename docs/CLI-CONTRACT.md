@@ -32,8 +32,8 @@ Successful validation prints a concise confirmation and exits with code 0.
 Runs a validated suite.
 
 The effective network policy defaults to local-only.
-Output, report format, and seed defaults MUST be defined by the
-validated execution configuration and documented before implementation.
+Output directory, report format, and seed defaults are specified in
+Section 8, resolved by the CLI before execution, and recorded in run evidence.
 
 Supported report formats:
 - json
@@ -146,7 +146,8 @@ or removed automatically.
 ## 5. Output behavior
 
 Human-readable status and diagnostics are written to stderr.
-Requested report artifacts are written only through the output component.
+The CLI composition root publishes requested report artifacts. The report
+package only constructs JSON and Markdown representations.
 
 The CLI MUST NOT overwrite existing artifacts.
 
@@ -165,8 +166,9 @@ The default policy is local-only. External-public access requires
 
 A suite MUST NOT enable external access or change the effective network policy.
 
-CLI Oracle execution is disabled by default. A suite MUST NOT enable it
-or supply executable paths or widen its operator-controlled allowlist.
+CLI Oracle and local process execution are deferred and are not part of the
+MVP or v1.0.0. A suite MUST NOT enable future process execution, supply
+executable paths, or widen operator-controlled permissions.
 
 ## 7. Compatibility and versioning
 

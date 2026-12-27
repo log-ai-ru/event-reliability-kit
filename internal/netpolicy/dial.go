@@ -91,29 +91,29 @@ func (d *SafeDialer) DialContext(
 			continue
 		}
 		if err := ctx.Err(); err != nil {
-			conn.Close()
+			_ = conn.Close()
 			return nil, err
 		}
 
 		remoteHost, _, splitErr := net.SplitHostPort(conn.RemoteAddr().String())
 		if splitErr != nil {
-			conn.Close()
-			failures = append(failures, splitErr)
+			failures = append(failures, errors.Join(splitErr, conn.Close()))
 			continue
 		}
 
 		actualIP, parseErr := netip.ParseAddr(remoteHost)
 		if parseErr != nil {
-			conn.Close()
-			failures = append(failures, parseErr)
+			failures = append(failures, errors.Join(parseErr, conn.Close()))
 			continue
 		}
 		if actualIP.Is4In6() {
 			actualIP = actualIP.Unmap()
 		}
 		if actualIP != ip {
-			conn.Close()
-			failures = append(failures, errors.New("connected IP differs from validated IP"))
+			failures = append(failures, errors.Join(
+				errors.New("connected IP differs from validated IP"),
+				conn.Close(),
+			))
 			continue
 		}
 

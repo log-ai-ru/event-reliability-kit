@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"math"
 	nethttp "net/http"
 	"sync"
 	"time"
@@ -23,6 +24,12 @@ type Oracle struct {
 func NewOracle(config Config) (*Oracle, error) {
 	if err := config.Validate(); err != nil {
 		return nil, err
+	}
+	if config.ConnectionTimeoutNS > math.MaxInt64 {
+		return nil, errors.New("connection timeout exceeds supported duration")
+	}
+	if config.MaxConcurrentRequests > uint64(math.MaxInt) {
+		return nil, errors.New("concurrency limit exceeds platform capacity")
 	}
 
 	connectionTimeout := time.Duration(config.ConnectionTimeoutNS)
@@ -147,8 +154,16 @@ func (o *Oracle) Observe(
 		return o.failed(targetID, category)
 	}
 
+	if maxBytes >= math.MaxInt64 {
+		if closeErr := response.Body.Close(); closeErr != nil {
+			return o.failed(targetID, model.ErrorTransport)
+		}
+		return o.failed(targetID, model.ErrorTransport)
+	}
+
+	readLimit := int64(maxBytes) + 1
 	body, readErr := io.ReadAll(
-		io.LimitReader(response.Body, int64(maxBytes)+1),
+		io.LimitReader(response.Body, readLimit),
 	)
 
 	closeErr := response.Body.Close()

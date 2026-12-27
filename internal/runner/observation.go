@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"errors"
+	"math"
 	"time"
 
 	"github.com/log-ai-ru/event-reliability-kit/internal/evidence"
@@ -19,13 +20,18 @@ func (r *Runner) observeTarget(
 	config evidence.EffectiveRunConfig,
 ) (model.Observation, error) {
 	limits := config.Limits()
+	observationTimeoutNS := limits.ObservationTimeoutNS()
+
+	if observationTimeoutNS > math.MaxInt64 {
+		return model.Observation{}, errors.New("observation timeout exceeds supported duration")
+	}
 
 	request, err := model.NewObservationRequest(
 		runID,
 		suiteID,
 		targetID,
 		phase,
-		time.Duration(limits.ObservationTimeoutNS()),
+		time.Duration(observationTimeoutNS),
 		limits.MaxObservationBytes(),
 	)
 	if err != nil {

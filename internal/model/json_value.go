@@ -351,6 +351,13 @@ func decodeJSONValue(decoder *json.Decoder) (JSONValue, error) {
 	}
 }
 
+func (v JSONValue) MarshalJSON() ([]byte, error) {
+	if !v.IsValid() {
+		return nil, errors.New("cannot marshal invalid JSON value")
+	}
+	return v.CanonicalBytes(), nil
+}
+
 func (v JSONValue) CanonicalBytes() []byte {
 	if !v.IsValid() {
 		return nil

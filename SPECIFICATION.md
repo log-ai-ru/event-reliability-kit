@@ -47,12 +47,12 @@ ERK is a test tool. It is not a message broker, event queue, webhook relay, work
 
 The MVP includes:
 
-1. Synthetic event generation and stable event identity.
+1. Declarative synthetic event definitions in suites and stable event identity.
 2. Configurable HTTP event delivery.
 3. Four scenarios: `duplicate`, `out-of-order`, `ambiguous-ack`, and `concurrent`.
 4. HTTP target adapter.
 5. HTTP state oracle.
-6. Optional CLI state oracle, disabled by default.
+6. CLI state oracle is deferred and is not part of the MVP.
 7. Initial and final state observations.
 8. Declarative invariant evaluation.
 9. Strict suite configuration and validation.
@@ -61,6 +61,8 @@ The MVP includes:
 12. Automated unit, scenario, integration, concurrency, and security tests.
 
 ### 3.2 Explicitly out of scope for the MVP
+
+- CLI state oracle and local process execution.
 
 - SQL/database oracle.
 - Kafka, RabbitMQ, Redis Streams, or other broker-specific adapters.
@@ -195,7 +197,7 @@ Requirements:
 
 Test suites use a declarative `suite.json` format.
 
-The suite format must include an explicit `suite_version` independent of the ERK binary version and report schema version.
+The suite format must include an explicit `version` field, independent of the ERK binary version and report schema version.
 
 The suite may describe:
 
@@ -275,11 +277,9 @@ It must support:
 
 The HTTP Oracle must not become an unrestricted HTTP client.
 
-### 9.2 CLI Oracle
+### 9.2 CLI Oracle (deferred)
 
-The CLI Oracle executes a locally configured observation program.
-
-It is disabled by default and requires explicit operator enablement.
+CLI Oracle is not implemented and is not part of the MVP or v1.0.0 scope. The following requirements are retained as mandatory design constraints for any future implementation.
 
 Security requirements:
 
@@ -292,7 +292,7 @@ Security requirements:
 - process cancellation and cleanup;
 - clear documentation that an allowlist is not a complete operating-system sandbox.
 
-CLI Oracle execution is permitted only for trusted local configurations and trusted operators. It must never be enabled implicitly by a suite.
+Any future CLI Oracle implementation must be restricted to trusted local configurations and trusted operators. It must never be enabled implicitly by a suite.
 
 ### 9.3 SQL Oracle
 
@@ -452,7 +452,7 @@ All limits MUST have explicit effective values in the normalized run configurati
 
 ### 13.5 Local process execution
 
-CLI Oracle must follow the restrictions in Section 9.2. Suite configuration must never be able to invoke a shell or choose an arbitrary executable.
+Any future CLI Oracle implementation must follow the restrictions in Section 9.2. Suite configuration must never be able to invoke a shell or choose an arbitrary executable.
 
 ### 13.6 Operator safety
 
@@ -522,7 +522,7 @@ The project must include:
 - redirect tests;
 - IPv4 and IPv6 tests;
 - request/response and resource-limit tests;
-- CLI Oracle security tests;
+- CLI Oracle security tests are deferred until that capability is explicitly approved and implemented.
 - report redaction tests;
 - ambiguous-ack fault-injection tests;
 - concurrency overlap and race tests.
@@ -570,8 +570,8 @@ The MVP is complete only when:
 6. Invariants are evaluated against actual oracle observations.
 7. PASS, FAIL, and ERROR have tested, unambiguous semantics.
 8. JSON and Markdown reports are generated from the same evidence model.
-9. Sensitive data is not emitted by default and redaction is tested.
-10. Network and process-execution security requirements are implemented and tested.
+9. Sensitive data is not emitted by default; report redaction requirements and tests cover all emitted evidence and report fields.
+10. HTTP network security requirements are implemented and tested. Local process-execution security is deferred with the CLI Oracle and is not an MVP completion requirement.
 11. Resource limits and cancellation are enforced.
 12. Vulnerable and safe demonstrations behave as documented.
 13. English and Russian documentation match the implementation.

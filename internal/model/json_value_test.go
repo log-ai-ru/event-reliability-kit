@@ -2,6 +2,7 @@ package model
 
 import (
 	"bytes"
+	"encoding/json"
 	"testing"
 )
 
@@ -193,5 +194,22 @@ func TestInvalidZeroValue(t *testing.T) {
 
 	if value.CanonicalBytes() != nil {
 		t.Fatal("invalid value must not be serialized")
+	}
+}
+
+func TestJSONValueMarshalJSON(t *testing.T) {
+	value, err := ParseJSONValue([]byte(`{"count":2,"nested":{"enabled":true},"items":[1,"two",null]}`), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const want = `{"count":2,"items":[1,"two",null],"nested":{"enabled":true}}`
+	if string(got) != want {
+		t.Fatalf("MarshalJSON() = %s, want %s", got, want)
 	}
 }

@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -158,7 +159,8 @@ func TestRunDuplicateScenario(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	state, err := model.ParseJSONValue([]byte(`{"count":3}`), 4096)
+	const secretMarker = "ERK_REDACTION_SENTINEL_7f3a91"
+	state, err := model.ParseJSONValue([]byte(`{"count":3,"private_marker":"ERK_REDACTION_SENTINEL_7f3a91"}`), 4096)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,6 +209,15 @@ func TestRunDuplicateScenario(t *testing.T) {
 	}
 	if events[len(events)-1].Type() != evidence.EventRunFinalized {
 		t.Fatal("last evidence event is not RunFinalized")
+	}
+
+	evidenceJSON := string(snapshot.CanonicalJSON())
+	if strings.Contains(evidenceJSON, secretMarker) {
+		t.Fatal("Oracle state leaked into evidence")
+	}
+	if !strings.Contains(evidenceJSON, `"redacted"`) ||
+		!strings.Contains(evidenceJSON, `"POLICY_RESTRICTED"`) {
+		t.Fatal("evidence does not contain the Oracle state redaction marker")
 	}
 }
 

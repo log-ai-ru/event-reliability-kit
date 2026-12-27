@@ -50,7 +50,10 @@ func (r *Runner) executePlannedSteps(
 
 	for index, step := range steps {
 		if err := ctx.Err(); err != nil {
-			stats.unmaterialized = uint64(len(steps) - index)
+			stats.unmaterialized = 0
+			for range steps[index:] {
+				stats.unmaterialized++
+			}
 			return stats, nil
 		}
 
@@ -157,7 +160,10 @@ func (r *Runner) executePlannedSteps(
 			}
 
 			stats.interrupted++
-			stats.unmaterialized = uint64(len(steps) - index - 1)
+			stats.unmaterialized = 0
+			for range steps[index+1:] {
+				stats.unmaterialized++
+			}
 			stats.failed = true
 			return stats, nil
 		}

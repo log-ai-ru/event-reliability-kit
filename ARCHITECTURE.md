@@ -75,7 +75,7 @@ Logical components:
 8. State Oracle
 9. Invariant evaluator
 10. Evidence model and collector
-11. Report encoders and output writer
+11. Report representation and CLI artifact publication
 
 These are logical responsibilities, not a requirement to create a package or interface for every box.
 
@@ -152,14 +152,14 @@ These are logical responsibilities, not a requirement to create a package or int
                 +----------------+
                        |
                        v
-                  Output Writer
+                  CLI Artifact Publisher
 ```
 
 The diagram is conceptual. Initial and final Oracle observations are separate calls in the execution lifecycle. The Scenario Planner does not execute delivery operations.
 
 ## 6. Repository and package organization
 
-Proposed initial structure:
+MVP repository structure:
 
 ```text
 event-reliability-kit/
@@ -169,20 +169,19 @@ event-reliability-kit/
 ├── internal/
 │   ├── model/              # transport-neutral domain types
 │   ├── config/             # strict suite loading and validation
-│   ├── generator/          # deterministic synthetic inputs
 │   ├── scenarios/          # declarative scenario plans
 │   ├── runner/             # run lifecycle and orchestration
 │   ├── adapter/
 │   │   └── http/           # one-attempt HTTP delivery
-│   ├── oracle/              # state observation implementations
+│   ├── oracle/
+│   │   └── http/            # HTTP state observations
 │   ├── netpolicy/           # shared URL, DNS, IP and dial policy
 │   ├── evaluator/           # pure invariant evaluation
 │   ├── evidence/            # append-only run evidence collector
 │   ├── report/              # JSON and Markdown encoders
-│   └── output/              # safe artifact publication
+│   └── version/             # build version metadata
 ├── examples/
 │   └── vulnerable-vs-safe/
-├── docs/
 ├── SPECIFICATION.md
 ├── ARCHITECTURE.md
 ├── README.md
@@ -195,8 +194,8 @@ These packages represent real ownership boundaries, not a requirement to create 
 
 - `netpolicy` is shared by the HTTP Adapter and HTTP Oracle; neither may implement its own destination validation.
 - `evidence` owns the concurrency-safe append-only collector and evidence sequence.
-- `report` converts an immutable evidence snapshot into complete byte sequences; it does not write files.
-- `output` publishes already encoded artifacts and reports persistence outcomes; it does not change experiment status.
+- `report` builds JSON and Markdown representations from execution results and evidence snapshots; it does not write files.
+- The CLI composition root publishes encoded artifacts and reports persistence outcomes; publication does not change experiment status.
 
 A package is created only when it contains a coherent responsibility. The implementation must not introduce packages solely to match the diagram.
 
@@ -218,7 +217,7 @@ Responsibilities:
 - load operator-level security permissions;
 - invoke suite loading and validation;
 - create the unique `RunID` for the execution;
-- construct concrete adapters, oracles, runner, evaluator, evidence collector, and reporters;
+- construct concrete adapters, oracles, runner, evaluator, evidence collector, and report document;
 - pass the already-created `RunID` to the Runner;
 - propagate process cancellation;
 - map execution and output outcomes to documented exit codes.
@@ -286,23 +285,23 @@ The named types above are identifier representations, not permission to expose m
 
 Domain types must not import HTTP implementation packages or perform I/O.
 
-### 7.4 `internal/generator`
+### 7.4 Declarative event definitions
 
-Responsibilities:
+The MVP does not contain a separate `internal/generator` package. Synthetic logical events are declared in the suite and decoded into validated `model.LogicalEvent` values.
 
-- generate synthetic logical events;
-- provide stable event identity within a run;
-- generate scenario metadata and payloads;
-- support explicit deterministic seeds;
-- enforce generation limits;
-- construct logical events through the validated `model.LogicalEvent` constructor;
-- produce payloads that satisfy the event JSON validation contract defined in §9.
+Event construction must:
 
-Generated payloads must not bypass the validation and ownership rules of `LogicalEvent`.
+- preserve stable event identity within a run;
 
-The generator does not know target URLs, HTTP, retries, Oracle behavior, or business correctness.
+- enforce event and payload limits;
 
-A deterministic seed makes generated inputs reproducible for a fixed generator version. It does not promise identical timestamps, scheduling, or external-system behavior.
+- use the validated `model.LogicalEvent` constructor;
+
+- satisfy the event JSON validation contract defined in §9.
+
+Event payloads must not bypass the validation and ownership rules of `LogicalEvent`.
+
+The suite seed is retained as run configuration and may be used by scenario planning where deterministic choices are required. It does not promise identical timestamps, scheduling, or external-system behavior. A separate event-generator package is not an MVP requirement.
 
 ### 7.5 `internal/scenarios`
 
@@ -374,9 +373,9 @@ The Oracle obtains application-state observations. It does not deliver events an
 
 Initial MVP implementation: HTTP Oracle.
 
-CLI Oracle is included in v1.0.0 as an optional, explicitly enabled capability and is disabled by default. It must not be enabled merely because a suite requests it. Its executable allowlist and execution policy are operator-controlled and outside the suite.
+CLI Oracle is deferred and excluded from the MVP and v1.0.0. The process-execution constraints below are retained only as requirements for a separately approved future implementation.
 
-The CLI Oracle must use `exec.CommandContext` with executable and arguments passed separately. It must not invoke a shell or construct a shell command string. The configured executable must resolve to an approved absolute path. The implementation must use a controlled environment and working directory and enforce bounded execution duration, stdout, stderr, and invocation count. Child processes must be terminated and reaped on cancellation.
+Any separately approved future CLI Oracle implementation must use `exec.CommandContext` with executable and arguments passed separately. It must not invoke a shell or construct a shell command string. The configured executable must resolve to an approved absolute path. The implementation must use a controlled environment and working directory and enforce bounded execution duration, stdout, stderr, and invocation count. Child processes must be terminated and reaped on cancellation.
 
 An executable allowlist is not an operating-system sandbox. The process boundary and resource caps are mandatory; the allowlist alone is not sufficient isolation.
 
@@ -414,7 +413,7 @@ Evidence must preserve:
 - the complete declarative scenario plan and logical event catalogue;
 - scenario-planned logical order and actual delivery order;
 - transport observations;
-- initial and final Oracle observations;
+- initial and final policy-approved Oracle observation projections;
 - invariant results;
 - unknown or unavailable outcomes.
 
@@ -429,9 +428,9 @@ Responsibilities:
 - encode the completed immutable evidence snapshot as JSON and Markdown;
 - apply final output safety checks;
 - enforce report size limits;
-- return complete encoded artifact byte sequences to `internal/output`.
+- expose JSON and Markdown encodings to the CLI composition root for publication.
 
-`internal/report` does not create, open, or write files. It does not choose filesystem paths or publish artifacts.
+`internal/report` does not create, open, or write files. The CLI composition root owns filesystem paths and artifact publication. No separate `internal/output` package exists in the MVP.
 
 JSON and Markdown must derive from the same evidence model. Formatting must not change the experiment result.
 
@@ -442,15 +441,15 @@ Report rendering must escape untrusted values appropriately. Markdown output mus
 ### 8.1 Dependency rules
 
 - `model` imports no other ERK package.
-- `generator` may depend on `model`.
+- Suite-defined event data is decoded and validated by `config` into `model` types; no generator package exists.
 - `scenarios` depends on `model` and produces declarative plans. It does not import concrete adapters, oracles, evidence storage, or reporters.
 - `adapter/http` depends on `model` and `netpolicy`.
-- `oracle` depends on `model` and `netpolicy` (and on the process policy for the optional CLI implementation).
+- `oracle/http` depends on `model` and `netpolicy`.
 - `netpolicy` depends only on the Go standard library and configuration values supplied by the composition root.
 - `evaluator` depends on `model` only.
 - `evidence` owns evidence record types/validation and does not depend on adapters or scenarios.
 - `report` consumes an immutable evidence snapshot and depends on `model`/`evidence` types, not on live execution components. Report-specific metadata and report-format types are owned by `report`, not `model` or `evidence`.
-- `output` depends on report artifacts and filesystem APIs; it does not import the runner.
+- The CLI composition root consumes report artifacts and owns filesystem publication.
 - `runner` composes the required consumer-facing capabilities.
 - `cmd/erk` is the composition root.
 
@@ -610,56 +609,34 @@ Errors retain their originating category and wrapped cause. The error taxonomy u
 
 Transport errors are facts about an attempt, not automatic run failures. Oracle errors prevent reliable evaluation when the affected observation is required. Evaluator errors mean the invariant could not be evaluated reliably. Report/output errors occur after experiment finalization and remain artifact errors.
 
-The Runner is the only component that derives the experiment-level `PASS`, `FAIL`, or `ERROR` status. The reporter and output writer cannot revise it.
+The Runner is the only component that derives the experiment-level `PASS`, `FAIL`, or `ERROR` status. The report package and CLI artifact publication cannot revise it.
 
-### 8.5 Consumer-facing contract signatures
+### 8.5 MVP interface boundaries
 
-The following Go-like signatures make the package boundary concrete. They are contract sketches; domain field definitions are governed by the evidence/model sections, and implementation must preserve these method semantics.
+The MVP uses narrow interfaces at the runner boundary.
 
-```go
-type ScenarioPlanner interface {
-    BuildPlan(input ScenarioInput) (ScenarioPlan, error)
-}
+The runner depends on the following ports:
 
-type DeliveryPort interface {
-    Deliver(ctx context.Context, command model.DeliveryCommand) (model.DeliveryResult, error)
-}
+- `DeliveryPort` delivers a model delivery command and returns its result.
+- `ObservationPort` obtains a model observation for a target.
+- `InvariantEvaluator` evaluates invariant definitions against an observation set.
+- `EvidenceCollector` appends evidence events and finalizes an evidence snapshot.
 
-type ObservationPort interface {
-    Observe(ctx context.Context, request model.ObservationRequest) (model.Observation, error)
-}
+The scenario package exposes `ScenarioPlanner`, which builds a validated
+`ScenarioPlan` from `ScenarioInput`.
 
-type EvidenceCollector interface {
-    Append(command evidence.AppendCommand) (sequence uint64, err error)
-    Finalize(request evidence.FinalizationRequest) (evidence.Snapshot, error)
-}
+The report package does not expose a separate encoder interface.
+`report.NewDocument(execution, snapshot)` constructs a report document
+from the execution result and finalized evidence snapshot.
+The document exposes `JSON()` and `Markdown()` methods.
 
-type InvariantEvaluator interface {
-    Evaluate(input EvaluationInput) ([]model.InvariantResult, error)
-}
+The CLI composition root owns artifact publication and filesystem operations.
+The MVP does not define a separate `ArtifactPublisher` interface or
+`internal/output` package.
 
-type ReportEncoder interface {
-    Encode(snapshot evidence.Snapshot, formats []ReportFormat) ([]Artifact, error)
-}
-
-type ArtifactPublisher interface {
-    Publish(outputDir OutputDirectory, artifacts []Artifact) ArtifactResult
-}
-```
-
-The `ScenarioPlanner` interface returns a declarative plan only. It has no delivery method or delivery capability.
-
-Contract semantics:
-
-- `BuildPlan` is deterministic for the same validated input and does no I/O.
-- `Deliver` performs exactly one attempt using the supplied `DeliveryCommand`. The command's event and attempt identities must match. A mismatch is rejected before transmission. The Adapter returns actual operation timing as process-local `time.Time` values when available; the Runner converts these values to run-relative elapsed nanoseconds. A timeout after transmission may return a result with `OUTCOME_UNKNOWN`; it must not claim the operation was not applied. A returned error is typed and does not erase any partial transport facts in the result.
-- `Observe` performs one observation request and returns either a validated observation or a typed error.
-- `Append` serializes one evidence append. `Finalize` receives only Runner-owned finalization facts through `FinalizationRequest`. The Collector independently validates lifecycle completeness, calculates `event_count`, summary counts, and `evidence_complete`, constructs `RunFinalized`, assigns its sequence, appends it, seals itself, and returns an immutable snapshot. The caller cannot supply or override Collector-derived fields.
-- `Evaluate` performs no I/O and returns one result per declared invariant. It cannot access the Runner or Oracle.
-- `Encode` is a pure transformation of one immutable snapshot; every requested format is fully encoded before publication starts.
-- `Publish` applies the output-directory and no-overwrite policy and returns per-artifact outcomes. It cannot alter the experiment status.
-
-The signatures intentionally avoid an interface for Scenario execution: the Runner interprets a declarative plan and owns every goroutine, barrier, delivery call, and evidence append.
+These boundaries keep scenario planning, execution, evidence collection,
+report representation, and filesystem publication separate without
+introducing abstractions that have no implementation in the MVP.
 
 ## 9. Domain identity and event model
 
@@ -1542,7 +1519,7 @@ The JSON report MUST include `report_schema_version` in its top-level report met
 
 Consumers MUST NOT infer the report schema version from the evidence schema version, suite version, binary version, filename, or document version.
 
-The report encoder returns complete artifact byte sequences to `internal/output`. It does not write files. `internal/output` owns filesystem publication. This boundary ensures serialization errors and filesystem errors remain distinguishable.
+The `internal/report` package builds JSON and Markdown encodings from the execution result and immutable evidence snapshot. It does not publish files. The CLI composition root owns artifact publication. There is no separate `internal/output` package in the MVP. This boundary ensures serialization errors and filesystem errors remain distinguishable.
 
 ### 15.6 Redaction and data minimization
 
@@ -1553,7 +1530,7 @@ The report encoder returns complete artifact byte sequences to `internal/output`
 - Payload capture is minimized; where full payload is unnecessary, use a safe summary or digest.
 - Synthetic data is used in examples.
 - Report size and individual field sizes are bounded.
-- The operator is responsible for selecting an Oracle response safe to retain.
+- Successfully acquired Oracle state is redacted before evidence persistence. The Evaluator uses the validated in-memory state; evidence and reports receive only the approved projection: `{"redacted":true,"reason":"POLICY_RESTRICTED"}`. Raw Oracle state is not retained in the evidence snapshot by default.
 
 ### 15.7 Safe rendering
 
@@ -1738,11 +1715,11 @@ Tests must cover proxy environment variables, custom proxy variables, mixed publ
 
 The exact Go implementation must be reviewed against the selected Go toolchain's `net/http` behavior before external-target support is declared ready. These controls reduce SSRF risk; they are not a claim of a formally verified network sandbox.
 
-## 17. Process execution boundary
+## 17. Process execution boundary (deferred)
 
-CLI Oracle is included in v1.0.0 as an optional capability, explicitly enabled by the operator and disabled by default. Its executable allowlist and execution policy are operator-controlled and cannot be supplied or widened by a suite.
+CLI Oracle and local process execution are deferred. They are not part of the MVP or v1.0.0, and no process-execution capability is exposed by the current CLI. Its executable allowlist and execution policy are operator-controlled and cannot be supplied or widened by a suite.
 
-The implementation must:
+Any future implementation must:
 
 - use `exec.CommandContext` with executable and arguments as separate values;
 - never invoke a shell or construct a shell command string;
@@ -1753,9 +1730,9 @@ The implementation must:
 - record exit status and bounded output only after redaction;
 - document that an allowlist is not an operating-system sandbox.
 
-The process boundary and resource caps are mandatory. The allowlist alone is not a sandbox and must not be represented as one. CLI Oracle must not be enabled merely because a suite requests it.
+For any separately approved future implementation, the process boundary and resource caps are mandatory. The allowlist alone is not a sandbox and must not be represented as one. A suite must never enable a future CLI Oracle or widen operator permissions.
 
-If these controls cannot be implemented and tested without weakening the core product, the CLI Oracle implementation must not be released as a weaker substitute. Its inclusion in the v1.0.0 scope does not waive these requirements.
+If these controls cannot be implemented and tested without weakening the core product, the CLI Oracle implementation must not be released as a weaker substitute. CLI Oracle remains deferred from the v1.0.0 scope; these requirements apply only to a separately approved future implementation.
 
 ## 18. Resource lifecycle and cancellation
 
@@ -1951,7 +1928,7 @@ Testing is organized around the architecture's trust and ownership boundaries.
 - numeric comparisons are exact and do not pass through `float64`;
 - array order and object key order semantics;
 - type mismatch behavior;
-- CLI Oracle executable allowlist, timeout, output bounds, controlled environment, working directory, cancellation, child-process termination, and reaping.
+- CLI Oracle process-security tests are deferred and are not v1.0.0 completion requirements.
 
 ### 21.5 Output publication tests
 
@@ -1990,7 +1967,6 @@ The run record includes:
 
 - suite identity, content/version, and digest;
 - ERK version;
-- generator version or compatibility identifier;
 - seed;
 - normalized effective scenario parameters;
 - complete declarative scenario plans and logical event catalogues;
@@ -1998,7 +1974,7 @@ The run record includes:
 - effective network security policy;
 - event and delivery identities;
 - observed attempt timings;
-- Oracle observations;
+- redacted Oracle observation projections;
 - invariant results.
 
 A repeat run may differ because of scheduler timing, target load, external dependencies, and eventual consistency. Documentation must say so clearly.
@@ -2082,7 +2058,7 @@ The following decisions are fixed at architecture level:
 22. Minimum Go version is 1.26; CI covers Go 1.26 and 1.27.
 23. Initial platform support targets Linux amd64/arm64, macOS arm64/amd64, and Windows amd64, subject to passing runtime CI jobs.
 24. External-target execution requires a prominent warning and explicit operator acknowledgement. ERK does not treat `--allow-external` as authorization or as an indication that production testing is safe.
-25. CLI Oracle is included in v1.0.0 as an optional capability, disabled by default, with operator-controlled executable allowlisting, process isolation boundaries, execution timeout, output limits, controlled environment, and child-process cleanup. A suite cannot enable it or widen its permissions.
+25. CLI Oracle and local process execution are deferred and excluded from the MVP and v1.0.0. Any future implementation requires a separate scope decision and must satisfy §17. A suite must never enable it or widen operator permissions.
 
 The following detailed contracts must be completed in focused design notes before the corresponding code is written:
 
@@ -2091,7 +2067,7 @@ The following detailed contracts must be completed in focused design notes befor
 - exact output-directory trust model and platform-specific atomic-publication tests;
 - exact JSON Pointer implementation tests and numeric parser boundary tests;
 - canonical evidence serializer implementation and permanent digest test vectors;
-- CLI Oracle executable configuration, operator allowlist format, process environment policy, and platform-specific process termination/reaping tests.
+- CLI Oracle configuration and process-security tests are deferred until a separate scope decision approves local process execution.
 
 These remaining details are implementation specifications within the architecture, not permission to change ownership or weaken the guarantees above. Any change to a fixed decision requires a new Architecture Decision Record and a corresponding update to this document.
 
@@ -2107,7 +2083,7 @@ These remaining details are implementation specifications within the architectur
 8. Before implementing the HTTP Adapter, implement and test the immutable model constructors/accessors and the Runner/Adapter timing contract. Verify that payload and identity mutation cannot cross ownership boundaries and that the Adapter does not depend on the Runner's monotonic clock origin.
 9. Implement `internal/netpolicy` and the restricted HTTP-client factory; complete SSRF, DNS pinning, proxy, TLS/SNI, URL canonicalization, and redirect tests before external-target support.
 10. Implement one-attempt HTTP Adapter and HTTP Oracle using the shared network policy.
-11. Implement the optional CLI Oracle for v1.0.0, disabled by default, with operator-controlled executable allowlisting, controlled process environment, bounded execution/output, cancellation, child termination/reaping, and security tests.
+11. Keep CLI Oracle and local process execution deferred; do not include them in v1.0.0.
 12. Implement Runner lifecycle, declarative plan execution, cancellation, worker ownership, initial/final observations, and evidence finalization.
 13. Implement evaluator and exact JSON comparison semantics.
 14. Implement duplicate and out-of-order scenarios.
@@ -2151,7 +2127,7 @@ Architecture is ready for implementation only when:
 - JSON decoding, duplicate-key handling, missing/null semantics, and exact numeric comparison are fixed;
 - output publication has a documented no-overwrite, atomic-per-file, path-confinement, and partial-pair policy;
 - Evidence Snapshot serialization and digest algorithm are defined and covered by stable test vectors;
-- CLI Oracle is included in v1.0.0 as an optional, disabled-by-default capability with its process security requirements defined;
+- CLI Oracle and local process execution are explicitly deferred and excluded from v1.0.0;
 - Go version and platform support matrix are declared and represented in CI.
 
 A document being architecturally ready does not mean the implementation is secure or complete. Those claims require passing tests, code review, and release verification.
