@@ -39,6 +39,9 @@ implementation and automated tests. Latest stable release: <img src="https://img
 
 - Go 1.27 or later.
 
+**macOS ARM64 validation:** Native tests, the race detector, `go vet`, and the CLI build passed locally on Apple Silicon with Go 1.27.5. GitHub-hosted macOS ARM64 CI remains unverified because GitHub reported hosted-runner capacity constraints and the affected job did not reach test execution. The macOS ARM64 target remains enabled in CI.
+
+
 ## Build
 
     go build ./cmd/erk
