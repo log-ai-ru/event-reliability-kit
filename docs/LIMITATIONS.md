@@ -173,16 +173,15 @@ or database-specific consistency guarantees.
 
 ## 9. Platform and release limitations
 
-The intended initial release platforms are documented in
-`DESIGN-DECISIONS.md`.
+The CI platform targets are documented in `DESIGN-DECISIONS.md`.
 
-Platform support is not established solely by a successful build on the
-development machine. Release readiness requires building and testing
-the declared platform artifacts in the release workflow.
-
-Until release artifacts and CI checks are published and verified, platform
-availability must be treated as an intended target rather than a completed
-release guarantee.
+Release artifacts have been published, but artifact availability and native
+runtime validation are separate guarantees. Platform support is not
+established solely by a successful build on the development machine or by
+cross-compilation. The CI runtime matrix covers Linux amd64/arm64, macOS
+amd64/arm64, and Windows amd64/arm64 on native runners. Until the corresponding
+native CI jobs pass, these platforms must be treated as runtime-validation
+targets rather than as fully verified runtime support.
 
 ## 10. Operational responsibility
 

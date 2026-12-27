@@ -84,12 +84,12 @@ func newConcurrencyLifecycleFixture(t *testing.T) (*collectorState, *scenarioLif
 	}
 
 	return &collectorState{
-			deliveries: deliveries,
-		}, &scenarioLifecycle{
-			planned: true,
-			started: true,
-			plan:    plan,
-		}
+		deliveries: deliveries,
+	}, &scenarioLifecycle{
+		planned: true,
+		started: true,
+		plan:    plan,
+	}
 }
 
 func TestSkippedScenarioWithoutOverlapMeasurements(t *testing.T) {

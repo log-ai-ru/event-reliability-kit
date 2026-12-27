@@ -302,8 +302,10 @@ declared minimum version.
 
 ### DD-023 — Initial release platforms
 
-**Decision:** Initial platform support targets Linux amd64/arm64, macOS
-arm64/amd64, and Windows amd64, subject to passing runtime CI jobs.
+**Decision:** The CI runtime matrix targets Linux amd64/arm64, macOS
+amd64/arm64, and Windows amd64/arm64. Native runtime CI jobs must pass before
+runtime support is considered verified. The matrix covers Go 1.26.x and
+Go 1.27.x. Race-detector jobs run on Linux and macOS, not Windows.
 
 **Rationale:** Release support must be based on tested platform behavior.
 

@@ -9,9 +9,72 @@ permissions:
 
 jobs:
   test:
-    name: Go checks
-    runs-on: ubuntu-latest
-
+    name: Go ${{ matrix.go-version }} / ${{ matrix.goos }}-${{ matrix.goarch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - go-version: '1.26.x'
+            goos: linux
+            goarch: amd64
+            runner: ubuntu-24.04
+            race: true
+          - go-version: '1.26.x'
+            goos: linux
+            goarch: arm64
+            runner: ubuntu-24.04-arm
+            race: true
+          - go-version: '1.26.x'
+            goos: darwin
+            goarch: amd64
+            runner: macos-15-intel
+            race: true
+          - go-version: '1.26.x'
+            goos: darwin
+            goarch: arm64
+            runner: macos-15
+            race: true
+          - go-version: '1.26.x'
+            goos: windows
+            goarch: amd64
+            runner: windows-2025
+            race: false
+          - go-version: '1.26.x'
+            goos: windows
+            goarch: arm64
+            runner: windows-11-arm
+            race: false
+          - go-version: '1.27.x'
+            goos: linux
+            goarch: amd64
+            runner: ubuntu-24.04
+            race: true
+          - go-version: '1.27.x'
+            goos: linux
+            goarch: arm64
+            runner: ubuntu-24.04-arm
+            race: true
+          - go-version: '1.27.x'
+            goos: darwin
+            goarch: amd64
+            runner: macos-15-intel
+            race: true
+          - go-version: '1.27.x'
+            goos: darwin
+            goarch: arm64
+            runner: macos-15
+            race: true
+          - go-version: '1.27.x'
+            goos: windows
+            goarch: amd64
+            runner: windows-2025
+            race: false
+          - go-version: '1.27.x'
+            goos: windows
+            goarch: arm64
+            runner: windows-11-arm
+            race: false
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -19,26 +82,32 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.26'
+          go-version: ${{ matrix.go-version }}
           cache: false
 
       - name: Run tests
         run: go test ./...
 
       - name: Run race detector
+        if: matrix.race
+        env:
+          CGO_ENABLED: '1'
         run: go test -race ./...
 
       - name: Run go vet
         run: go vet ./...
 
       - name: Check formatting
+        shell: bash
         run: |
           go version
           files="$(gofmt -l cmd internal examples)"
           if [ -n "$files" ]; then
             echo "Files requiring gofmt:"
             echo "$files"
-            gofmt -d $files
+            while IFS= read -r file; do
+              gofmt -d "$file"
+            done <<< "$files"
             exit 1
           fi
           echo "gofmt: PASS"

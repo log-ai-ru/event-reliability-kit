@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -174,7 +175,7 @@ func TestRunCommandWritesReports(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if info.Mode().Perm() != 0600 {
+		if runtime.GOOS != "windows" && info.Mode().Perm() != 0600 {
 			t.Errorf("%s permissions = %04o, want 0600",
 				entry.Name(), info.Mode().Perm())
 		}
