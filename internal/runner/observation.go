@@ -71,22 +71,7 @@ func (r *Runner) observeTarget(
 	}
 
 	if observation.Status() == model.ObservationAcquired {
-		redactedMember, markerErr := model.NewJSONMember(
-			"redacted", model.NewJSONBoolean(true),
-		)
-		if markerErr != nil {
-			return model.Observation{}, markerErr
-		}
-		reasonMember, markerErr := model.NewJSONMember(
-			"reason", model.NewJSONString("POLICY_RESTRICTED"),
-		)
-		if markerErr != nil {
-			return model.Observation{}, markerErr
-		}
-		marker, markerErr := model.NewJSONObject([]model.JSONMember{
-			redactedMember,
-			reasonMember,
-		})
+		marker, markerErr := newRedactionMarker()
 		if markerErr != nil {
 			return model.Observation{}, markerErr
 		}
@@ -145,4 +130,25 @@ func mustJSONMember(key string, value model.JSONValue) model.JSONMember {
 		panic(err)
 	}
 	return member
+}
+
+func newRedactionMarker() (model.JSONValue, error) {
+	redactedMember, err := model.NewJSONMember(
+		"redacted", model.NewJSONBoolean(true),
+	)
+	if err != nil {
+		return model.JSONValue{}, err
+	}
+
+	reasonMember, err := model.NewJSONMember(
+		"reason", model.NewJSONString("POLICY_RESTRICTED"),
+	)
+	if err != nil {
+		return model.JSONValue{}, err
+	}
+
+	return model.NewJSONObject([]model.JSONMember{
+		redactedMember,
+		reasonMember,
+	})
 }

@@ -326,6 +326,7 @@ or other sensitive state returned by an Oracle.
 - the approved fully redacted projection is
   `{"redacted":true,"reason":"POLICY_RESTRICTED"}`;
 - raw Oracle state is not retained in evidence snapshots by default;
+- invariant `actual` values derived from Oracle state are redacted before evidence persistence; Suite-authored `expected` values are preserved in evidence and reports and MUST NOT contain secrets;
 - failed observations do not contain fabricated state;
 - diagnostics must not contain credentials or unredacted response bodies.
 

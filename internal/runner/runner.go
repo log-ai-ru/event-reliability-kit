@@ -274,12 +274,16 @@ func (r *Runner) Run(
 			return model.ExecutionResult{}, evidence.Snapshot{}, errors.New("evaluator returned an unknown invariant")
 		}
 
-		actual, hasActual := result.Actual()
+		_, hasActual := result.Actual()
 		expected, hasExpected := definition.Expected()
 
 		var actualPtr, expectedPtr *model.JSONValue
 		if hasActual {
-			actualPtr = &actual
+			marker, markerErr := newRedactionMarker()
+			if markerErr != nil {
+				return model.ExecutionResult{}, evidence.Snapshot{}, markerErr
+			}
+			actualPtr = &marker
 		}
 		if hasExpected {
 			expectedPtr = &expected

@@ -12,6 +12,7 @@ import (
 	"github.com/log-ai-ru/event-reliability-kit/internal/evaluator"
 	"github.com/log-ai-ru/event-reliability-kit/internal/evidence"
 	"github.com/log-ai-ru/event-reliability-kit/internal/model"
+	"github.com/log-ai-ru/event-reliability-kit/internal/report"
 	"github.com/log-ai-ru/event-reliability-kit/internal/scenarios"
 )
 
@@ -54,6 +55,48 @@ type testEvaluator struct{}
 
 func (testEvaluator) Evaluate([]model.InvariantDefinition, evaluator.ObservationSet) ([]model.InvariantResult, error) {
 	return nil, nil
+}
+
+type fixedEvaluator struct {
+	results []model.InvariantResult
+}
+
+func (e fixedEvaluator) Evaluate(
+	[]model.InvariantDefinition,
+	evaluator.ObservationSet,
+) ([]model.InvariantResult, error) {
+	return e.results, nil
+}
+
+func TestFixedEvaluatorReturnsConfiguredInvariant(t *testing.T) {
+	actual, err := model.ParseJSONValue([]byte(`"ORACLE_SECRET_SENTINEL"`), 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := model.ParseJSONValue([]byte(`"SUITE_EXPECTED_SENTINEL"`), 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := model.NewInvariantResult(
+		model.InvariantID("inv-1"),
+		model.InvariantPassed,
+		&actual,
+		&expected,
+		"",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fixed := fixedEvaluator{results: []model.InvariantResult{result}}
+	results, err := fixed.Evaluate(nil, evaluator.ObservationSet{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 1 {
+		t.Fatalf("got %d results, want 1", len(results))
+	}
 }
 
 type testCollector struct{}
@@ -247,6 +290,156 @@ func (o staticOracle) Observe(
 		o.state,
 		time.Now(),
 	)
+}
+
+func TestRunRedactsInvariantActualButPreservesExpected(t *testing.T) {
+	origin := time.Now()
+	collector, err := evidence.NewCollector(origin, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	config := testRunConfig(t)
+	targetID := model.TargetID("target-1")
+
+	eventPayload, err := model.ParseJSONValue([]byte(`{"value":1}`), 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event, err := model.NewLogicalEvent(model.EventID("event-1"), 1, eventPayload)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	parameters, err := model.ParseJSONValue([]byte(`{"repetitions":2}`), 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	constraints, err := evidence.NewScenarioConstraints(uint64(time.Minute), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := scenarios.NewScenarioInput(
+		"duplicate", []model.LogicalEvent{event},
+		[]model.TargetID{targetID}, parameters, constraints,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	metadata, err := model.NewResponseMetadata(nil, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := 200
+	deliveryResult, err := model.NewDeliveryResult(
+		model.TransportResponseReceived, nil, nil, &status, metadata, "",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const actualSecret = "ORACLE_SECRET_SENTINEL"
+	const expectedValue = "SUITE_EXPECTED_SENTINEL"
+
+	actual, err := model.ParseJSONValue([]byte(`"`+actualSecret+`"`), 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := model.ParseJSONValue([]byte(`"`+expectedValue+`"`), 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	definition, err := model.NewInvariantDefinition(
+		model.InvariantID("inv-1"), targetID, model.ObservationFinal,
+		"/private_marker", model.OperatorEQ, &expected,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invariantResult, err := model.NewInvariantResult(
+		definition.ID(), model.InvariantPassed, &actual, &expected, "",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	runner, err := New(
+		staticDelivery{result: deliveryResult},
+		staticOracle{targetID: targetID, state: actual},
+		fixedEvaluator{results: []model.InvariantResult{invariantResult}},
+		collector,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result, snapshot, err := runner.Run(context.Background(), RunRequest{
+		RunID:           model.RunID("run-redaction"),
+		SuiteID:         model.SuiteID("suite-1"),
+		SuiteVersion:    "1.0.0",
+		SuiteDigest:     "digest",
+		BinaryVersion:   "test",
+		EffectiveConfig: config,
+		Scenarios: []ScenarioJob{{
+			ID:      model.ScenarioID("scenario-1"),
+			Input:   input,
+			Planner: scenarios.DuplicatePlanner{},
+		}},
+		TargetIDs:  []model.TargetID{targetID},
+		Invariants: []model.InvariantDefinition{definition},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status() != model.ExperimentPass {
+		t.Fatalf("expected PASS, got %v", result.Status())
+	}
+
+	evidenceJSON := string(snapshot.CanonicalJSON())
+	if strings.Contains(evidenceJSON, actualSecret) {
+		t.Fatal("Oracle actual value leaked into evidence")
+	}
+	if !strings.Contains(evidenceJSON, expectedValue) {
+		t.Fatal("Suite expected value missing from evidence")
+	}
+	if !strings.Contains(evidenceJSON, `"redacted":true`) ||
+		!strings.Contains(evidenceJSON, `"POLICY_RESTRICTED"`) {
+		t.Fatal("redaction marker missing from invariant evidence")
+	}
+	if !strings.Contains(evidenceJSON, `"result":"PASS"`) {
+		t.Fatal("invariant PASS result missing from evidence")
+	}
+
+	document, err := report.NewDocument(result, snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	jsonReport, err := document.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markdownReport, err := document.Markdown()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, output := range map[string]string{
+		"JSON":     string(jsonReport),
+		"Markdown": string(markdownReport),
+	} {
+		if strings.Contains(output, actualSecret) {
+			t.Errorf("%s report leaked Oracle actual value", name)
+		}
+		if !strings.Contains(output, expectedValue) {
+			t.Errorf("%s report omitted Suite expected value", name)
+		}
+		if !strings.Contains(output, "POLICY_RESTRICTED") {
+			t.Errorf("%s report omitted redaction marker", name)
+		}
+	}
 }
 
 func TestRunDeliveryFailureProducesExperimentError(t *testing.T) {

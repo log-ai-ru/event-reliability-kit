@@ -15,7 +15,7 @@ The project is written in Go and uses only the Go standard library.
 ## Status
 
 ERK is an open-source project. The repository contains the MVP
-implementation and automated tests. Stable release: v1.0.0.
+implementation and automated tests. Latest stable release: <img src="https://img.shields.io/github/v/release/log-ai-ru/event-reliability-kit" alt="Latest Release">.
 
 ## Features
 
