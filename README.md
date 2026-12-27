@@ -14,9 +14,8 @@ The project is written in Go and uses only the Go standard library.
 
 ## Status
 
-ERK is under active development. The current repository contains the MVP
-implementation and automated tests. A stable v1.0.0 release has not yet
-been published.
+ERK is an open-source project. The repository contains the MVP
+implementation and automated tests. Stable release: v1.0.0.
 
 ## Features
 
@@ -46,7 +45,7 @@ been published.
 
 Or install the command from the repository:
 
-    go install ./cmd/erk
+    go install github.com/log-ai-ru/event-reliability-kit/cmd/erk@v1.0.0
 
 ## CLI
 
@@ -103,8 +102,19 @@ The repository includes a self-contained demonstration:
 
     go run ./examples/vulnerable-vs-safe
 
-It illustrates vulnerable and safer handling of duplicate delivery,
-ambiguous acknowledgements, out-of-order events, and concurrent requests.
+The runnable demonstration focuses on ambiguous acknowledgements. It compares
+vulnerable and safe retry handling using synthetic data. The automated tests
+also cover duplicate delivery, out-of-order processing, and concurrent requests.
+
+Automated test observations:
+
+| Scenario | Vulnerable handler | Safe handler |
+|---|---|---|
+| `duplicate` / retry | 2 operations processed | 1 operation processed |
+| `out-of-order` | Applied versions: `[2, 1]` | Applied versions: `[1, 2]` |
+| `ambiguous-ack` / retry | 2 operations processed | 1 operation processed |
+| `concurrent` | Overlap of at least 2 requests verified in the vulnerable handler test | Safe handler comparison not covered |
+
 
 The demonstration uses synthetic data and does not require Docker or
 external infrastructure.
@@ -145,9 +155,7 @@ The MVP does not include:
 - webhook relay functionality;
 - production event capture or replay.
 
-ERK is an independent reliability-testing tool. It is not part of an
-internal courier platform and does not require access to private
-infrastructure.
+ERK is an independent, self-contained reliability-testing tool.
 
 ## License
 

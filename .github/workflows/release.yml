@@ -47,9 +47,9 @@ jobs:
         run: |
           mkdir -p dist
           if [ "$GOOS" = "windows" ]; then
-            go build -trimpath -o dist/erk.exe ./cmd/erk
+            go build -trimpath -ldflags "-X github.com/log-ai-ru/event-reliability-kit/internal/version.Binary=${GITHUB_REF_NAME}" -o dist/erk.exe ./cmd/erk
           else
-            go build -trimpath -o dist/erk ./cmd/erk
+            go build -trimpath -ldflags "-X github.com/log-ai-ru/event-reliability-kit/internal/version.Binary=${GITHUB_REF_NAME}" -o dist/erk ./cmd/erk
           fi
 
       - name: Package archive
