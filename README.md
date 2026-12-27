@@ -45,7 +45,7 @@ implementation and automated tests. Latest stable release: <img src="https://img
 
 Or install the command from the repository:
 
-    go install github.com/log-ai-ru/event-reliability-kit/cmd/erk@v1.0.0
+    go install github.com/log-ai-ru/event-reliability-kit/cmd/erk@latest
 
 ## CLI
 

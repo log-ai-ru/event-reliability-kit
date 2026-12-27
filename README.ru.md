@@ -39,7 +39,7 @@ ERK выполняет контролируемые эксперименты с 
 
 Установка команды:
 
-    go install github.com/log-ai-ru/event-reliability-kit/cmd/erk@v1.0.0
+    go install github.com/log-ai-ru/event-reliability-kit/cmd/erk@latest
 
 ## CLI
 
