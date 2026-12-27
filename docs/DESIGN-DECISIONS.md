@@ -292,7 +292,8 @@ compatibility review and updated permanent test vectors.
 
 ### DD-022 — Minimum Go version
 
-**Decision:** Minimum Go version is 1.26. CI covers Go 1.26 and 1.27.
+**Decision:** Minimum Go version is 1.27. CI and release automation use
+the Go 1.27 release line.
 
 **Rationale:** The supported toolchain must be explicit and continuously
 tested.
@@ -304,8 +305,8 @@ declared minimum version.
 
 **Decision:** The CI runtime matrix targets Linux amd64/arm64, macOS
 amd64/arm64, and Windows amd64/arm64. Native runtime CI jobs must pass before
-runtime support is considered verified. The matrix covers Go 1.26.x and
-Go 1.27.x. Race-detector jobs run on Linux and macOS, not Windows.
+runtime support is considered verified. The matrix covers Go 1.27.x.
+Race-detector jobs run on Linux and macOS, not Windows.
 
 **Rationale:** Release support must be based on tested platform behavior.
 
